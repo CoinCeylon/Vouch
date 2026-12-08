@@ -1,0 +1,214 @@
+# SHARED.md: the contract between Engineer A and Engineer B
+
+Both engineers (and their agents) read this file before starting work.
+Sources: [docs/plan/sso-implementation-split.md](docs/plan/sso-implementation-split.md) and
+[docs/plan/sso-roadmap.md](docs/plan/sso-roadmap.md). Midnight **testnet only**.
+
+---
+
+## 1. Ownership
+
+| Engineer | Tool | Instructions file | Owns |
+| --- | --- | --- | --- |
+| **A** | Codex | `AGENTS.md` | `packages/sso/`, `packages/sdk/`, `packages/issuer/`, `apps/demo/`, root workspace (`package.json`, lockfile, root tooling config), `AGENTS.md` |
+| **B** | Claude Code | `CLAUDE.md` | `packages/credential/`, `packages/wallet/`, `packages/receipt-reader/`, `contracts/`, `docs/specs/`, `CLAUDE.md` |
+
+Shared and edited by both: `SHARED.md` (only under the change rule in §6), `.agent/`, `README.md`, `.gitignore`, `.env.example`.
+Nobody edits `LICENSE` (Apache 2.0) or `docs/plan/`.
+
+To change something in the other engineer's folder, ask them. Do not edit it yourself.
+
+Each package's own `package.json` belongs to its owner. A owns the root workspace config (root `package.json`, workspace list, lockfile); B asks A to register new packages.
+
+---
+
+## 2. Pinned versions
+
+Everything is **TO CONFIRM** unless it says otherwise. The plan docs name the
+libraries but not their versions. The Midnight versions have to be checked
+against each other ([Midnight compatibility guide](https://docs.midnight.network/relnotes/ledger-9)).
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Network | **Midnight Preprod** | docs/plan (roadmap §Delivery milestones 1) |
+| Node.js | TO CONFIRM | |
+| Compact compiler | TO CONFIRM | |
+| `@midnight-ntwrk/compact-runtime` | TO CONFIRM | |
+| Midnight.js (`@midnight-ntwrk/midnight-js-*`) | TO CONFIRM | |
+| Wallet SDK (`@midnight-ntwrk/wallet*`) | TO CONFIRM | |
+| Proof server (docker image tag) | TO CONFIRM | |
+| Midnight browser extension (Lace) | TO CONFIRM | |
+| `oidc-provider` | TO CONFIRM (library named in docs/plan, version not given) | |
+| SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | TO CONFIRM (library named in docs/plan, version not given) | |
+| `openid-client` | TO CONFIRM (library named in docs/plan, version not given) | |
+| PostgreSQL | TO CONFIRM (named in docs/plan, version not given) | |
+| Package manager | TO CONFIRM (A decides) | |
+
+---
+
+## 3. The three interfaces
+
+All three are **DRAFT**. Conventions for all of them:
+
+- `Hex32` is a lowercase hex string for 32 bytes (64 characters, no `0x` prefix).
+- Times are integer **unix seconds** (`Uint<64>` inside Compact).
+- `Channel = "email" | "sms"`. Inside Compact it is encoded as `email = 0`, `sms = 1`.
+- `H(...)` is the Compact `persistentHash` over the listed values in the listed order (TO CONFIRM when compiling).
+- Every hash starts with an ASCII domain tag padded to 32 bytes, so a value hashed for one purpose can never match a hash made for another purpose.
+
+### Key derivations (B owns, DRAFT)
+
+```
+walletSecret      = 32 random bytes, created fresh by the wallet for each SSO request, never leaves the wallet
+holderCommitment  = H("vouch:holder:v1",  walletSecret)          // sent to issuer
+expectedReceipt   = H("vouch:receipt:v1", walletSecret, nonce)   // registered with SSO, published by contract
+```
+
+- The issuer sees `holderCommitment` only. It never sees `nonce` or `expectedReceipt`.
+- SSO sees `expectedReceipt` only. It never sees `holderCommitment` or the credential.
+- The roadmap calls for a **fresh secret on every request**. That makes requests unlinkable to each other, but it also means one person can hold many credentials. See the open decision "per-request secret vs one-person-one-vote" in §7.
+- The contract also records a one-time **credential nullifier** to stop replay. Its exact form lives inside the contract (B) and is not part of any interface (TO CONFIRM in B's spec).
+
+### a) SSO to wallet handoff (A defines, B consumes): DRAFT
+
+**Channel.** The authenticated SSO browser page redirects the user to the wallet's own origin and puts the token in the URL fragment, so it never reaches a server log:
+
+```
+{WALLET_ORIGIN}/handoff#token=<handoffToken>&sso=<urlencoded SSO origin>
+```
+
+**Step 1: the wallet reads the request.** This call does not consume the token. It can be repeated until the deadline.
+
+```
+GET {ssoOrigin}/v1/handoff/{handoffToken}
+200 →
+type HandoffRequest = {
+  version: 1;
+  handoffToken: string;   // opaque, ≥128 bits random, single use, expires at `deadline`
+  channel: "email" | "sms";
+  nonce: Hex32;           // random per pending interaction, made by SSO
+  deadline: number;       // unix seconds; also the public chain time bound
+  ssoOrigin: string;      // e.g. "https://sso.example"
+}
+404 → unknown token · 410 → expired or already used
+```
+
+**Step 2: the wallet registers its expected receipt.** This call **consumes** the token, and it must happen *before* the wallet submits the proof.
+
+```
+POST {ssoOrigin}/v1/handoff/{handoffToken}/receipt
+body: { expectedReceipt: Hex32 }
+204 → bound to the pending interaction
+409 → a receipt is already registered · 410 → expired or used
+```
+
+The paths and status codes are TO CONFIRM by A. A owns expiry, consumption and the binding to the pending interaction.
+
+**Origin allowlist rule (wallet, B).** The wallet accepts the `sso` origin from the handoff URL only if it is in a configured allowlist. Otherwise it refuses, makes no request to that origin, and shows an error.
+
+### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): DRAFT
+
+```ts
+type CredentialV1 = {
+  version: 1;
+  channel: "email" | "sms";
+  serial: Hex32;            // random per issuance; the nullifier is derived from it
+  holderCommitment: Hex32;  // from the wallet, bound to the challenge when it is created
+  expiresAt: number;        // unix seconds; must be >= the request deadline (the circuit checks this)
+  issuerPublicKey: { x: string; y: string }; // Jubjub point, field elements in decimal (TO CONFIRM)
+  signature: {              // Jubjub Schnorr
+    R: { x: string; y: string };
+    s: string;              // scalar, decimal (TO CONFIRM)
+  };
+};
+```
+
+The credential carries no email address, phone number, SSO account, or app identifier.
+
+**Signing message encoding: DRAFT, verify when compiling in Phase 1.**
+
+```
+msg = H("vouch:cred:v1", version: Uint<8>, channel: Uint<8>, serial: Bytes<32>,
+        holderCommitment: Bytes<32>, expiresAt: Uint<64>)
+signature = SchnorrJubjub.sign(issuerSecretKey, msg)
+```
+
+The issuer helper, the wallet and the circuit must produce byte-identical `msg` values. B ships a test vector in the credential fixtures that all three check against.
+
+**Issuer trust rule (non-negotiable).** The circuit verifies the signature against the issuer public key **pinned in the contract** (set at deploy time, one key per channel). It must **never** trust `issuerPublicKey` from the credential. That field is only there so the wallet can show and pre-check which issuer signed the credential.
+
+**Circuit checks (B):** the signature is valid under the pinned key for `channel`; `channel` equals the requested channel; `holderCommitment == H("vouch:holder:v1", walletSecret)`; `expiresAt >= deadline`; the nullifier has not been seen before. Only then does it publish `expectedReceipt` with the channel.
+
+**Issuer side (A).** `POST /v1/challenges` takes the destination and `holderCommitment`. `POST /v1/challenges/{id}/verify` checks the code, atomically consumes the challenge, and only then calls B's `signCredential({ channel, holderCommitment, expiresAt }, issuerKey)`, which returns a `CredentialV1`. Codes last 5 minutes with 5 attempts (from docs/plan).
+
+### c) SSO to Midnight receipt reader (B defines, A calls server-side): DRAFT
+
+```ts
+type ReceiptQuery = {
+  expectedReceipt: Hex32;
+  channel: "email" | "sms";
+  network: "preprod";        // must match the reader's configured network or the reader returns unavailable
+  contractAddress: string;   // must match the pinned contract
+};
+
+type ReceiptResult =
+  | { status: "pending" }                                         // not on chain (yet), or not finalized
+  | { status: "finalized"; txId: string; blockHeight: number }    // exact receipt + channel match, finalized
+  | { status: "unavailable"; reason: "network_error" | "indexer_error" | "wrong_network" | "contract_not_found" };
+
+interface ReceiptReader {
+  check(q: ReceiptQuery): Promise<ReceiptResult>;
+}
+```
+
+Rules:
+- **Only `finalized` releases the claim.** A receipt that is on chain but was recorded with a different channel counts as `pending` and never as `finalized`.
+- `pending` after the deadline means A's SSO gate fails the request. The reader itself does not track deadlines.
+- `unavailable` must never be treated as success. Ordinary sign-in keeps working without Vouch (docs/plan).
+
+---
+
+## 4. Fixtures
+
+Each side builds against fakes until integration.
+
+| Fixture | Built by | Used by | Location |
+| --- | --- | --- | --- |
+| Deterministic fake credential, plus a **test-only** Jubjub keypair and a signing-message test vector | B | A (issuer tests), B (wallet, circuit) | `packages/credential/fixtures/` |
+| Fake receipt reader (returns pending, finalized or unavailable from a script) | B | A (SSO claim gate tests) | `packages/receipt-reader/fake/` |
+| Fake handoff endpoint (serves `HandoffRequest` and accepts the receipt POST) | A | B (wallet) | `packages/sso/fixtures/fake-handoff/` |
+
+The fixture keys are throwaway test values and are labelled that way. Real issuer keys never go in the repo.
+
+---
+
+## 5. Status board
+
+States: draft → agreed → implemented → integrated.
+
+| Interface | Status |
+| --- | --- |
+| Key derivations (holderCommitment, expectedReceipt) | draft |
+| a) SSO to wallet handoff | draft |
+| b) Credential format and signing message | draft |
+| c) Receipt reader | draft |
+
+---
+
+## 6. Change rule
+
+Whoever changes an interface updates `SHARED.md` **in the same commit**, updates the status board, and **tells the other engineer** directly. A change to an interface that is already `agreed` or later needs the other engineer's OK before it merges.
+
+`.agent/` files are shared; edit only your own section of `current-state.md`, and tag open questions with an owner.
+
+---
+
+## 7. Open decisions
+
+Tracked in detail in `.agent/open-questions.md`.
+
+1. **Use case:** what fact the demo proves, and what the demo app does with it.
+2. **Per-person uniqueness tag:** whether the credential carries a stable per-person tag (needed for one-person-one-action), and how that fits with the nullifier. Not part of the credential format yet.
+3. **Per-request secret vs one-person-one-vote:** the roadmap's fresh secret per request gives unlinkability, but it does not stop one person from acting many times.
+4. **Tally on chain or off chain:** whether any count or aggregate lives in the contract.
+5. **SMS vs email-only for the hackathon.** Proposal: **email only**. The SMS channel value stays in the format.
