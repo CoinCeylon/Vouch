@@ -28,11 +28,11 @@ Network: Midnight **Preprod** only. Out of scope: **SMS** (proposal: email only;
 
 Detail: [P0-T01.md](P0-T01.md)
 
-1. [ ] S1 Check Mac chip and macOS version
-2. [ ] S2 Install or verify Node 22 or newer
-3. [ ] S3 Install Docker Desktop, check it runs (Apple Silicon workaround if needed)
-4. [ ] S4 Install the Compact compiler, check its version
-5. [ ] S5 Install a Midnight wallet (Lace or 1AM) and create a Preprod wallet; the seed phrase never goes in the repo
+1. [x] S1 Check Mac chip and macOS version
+2. [x] S2 Install or verify Node 22 or newer
+3. [ ] S3 Install Docker Desktop, check it runs (Apple Silicon workaround if needed) **PARKED: Docker stuck; needed again at S7**
+4. [x] S4 Install the Compact compiler, check its version
+5. [x] S5 Install a Midnight wallet (Lace or 1AM) and create a Preprod wallet; the seed phrase never goes in the repo
 6. [ ] S6 Get Preprod test funds and generate DUST
 7. [ ] S7 Start the proof server and check it answers locally
 8. [ ] S8 Write the real versions into the SHARED.md pinned table and tell A

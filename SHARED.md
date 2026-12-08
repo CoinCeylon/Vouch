@@ -11,7 +11,7 @@ Sources: [docs/plan/sso-implementation-split.md](docs/plan/sso-implementation-sp
 | Engineer | Tool | Instructions file | Owns |
 | --- | --- | --- | --- |
 | **A** | Codex | `AGENTS.md` | `packages/sso/`, `packages/sdk/`, `packages/issuer/`, `apps/demo/`, root workspace (`package.json`, lockfile, root tooling config), `AGENTS.md` |
-| **B** | Claude Code | `CLAUDE.md` | `packages/credential/`, `packages/wallet/`, `packages/receipt-reader/`, `contracts/`, `docs/specs/`, `CLAUDE.md` |
+| **B** | Claude Code | `CLAUDE.md` | `packages/credential/`, `packages/wallet/`, `packages/receipt-reader/`, `contracts/`, `docs/specs - Engineer B/`, `CLAUDE.md` |
 
 Shared and edited by both: `SHARED.md` (only under the change rule in §6), `.agent/`, `README.md`, `.gitignore`, `.env.example`.
 Nobody edits `LICENSE` (Apache 2.0) or `docs/plan/`.
