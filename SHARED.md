@@ -31,13 +31,13 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 | Item | Value | Source |
 | --- | --- | --- |
 | Network | **Midnight Preprod** | docs/plan (roadmap §Delivery milestones 1) |
-| Node.js | TO CONFIRM | |
-| Compact compiler | TO CONFIRM | |
+| Node.js | 22.23.5 (22 or newer) | B's machine, `node -v`, 2026-12-09 |
+| Compact compiler | 0.37.0 (`compact` devtools 0.5.3) | `compact compile --version`; Midnight support matrix (Preprod, ledger 9) |
 | `@midnight-ntwrk/compact-runtime` | TO CONFIRM | |
 | Midnight.js (`@midnight-ntwrk/midnight-js-*`) | TO CONFIRM | |
 | Wallet SDK (`@midnight-ntwrk/wallet*`) | TO CONFIRM | |
-| Proof server (docker image tag) | TO CONFIRM | |
-| Midnight browser extension (Lace) | TO CONFIRM | |
+| Proof server (docker image tag) | `midnightntwrk/proof-server:9.0.2` | Running on B's machine, `/version` returns 9.0.2; Midnight support matrix |
+| Midnight browser extension (Lace) | 2.5.2 | B's Chrome, `chrome://extensions`, 2026-12-09 |
 | `oidc-provider` | TO CONFIRM (library named in docs/plan, version not given) | |
 | SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | TO CONFIRM (library named in docs/plan, version not given) | |
 | `openid-client` | TO CONFIRM (library named in docs/plan, version not given) | |
