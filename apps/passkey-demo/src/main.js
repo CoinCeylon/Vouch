@@ -1,5 +1,5 @@
-import { opaque } from './http.js';
-import { createIdentityProvider } from './identity-provider.js';
+import { createIdentityProvider } from '@vouch/sso';
+import { opaque } from '@vouch/sso/http';
 import { createReferenceApp } from './reference-app.js';
 
 // Local entry point. Both servers run in one process on separate loopback

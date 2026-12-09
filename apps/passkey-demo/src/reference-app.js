@@ -1,5 +1,5 @@
 import * as oidc from 'openid-client';
-import { consume, expireEntries, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
+import { consume, expireEntries, opaque, page, safeError, sameOrigin, site, ttl } from '@vouch/sso/http';
 
 // Runs on the integrating app's server alongside its own session handling.
 export async function createReferenceApp({ issuer, appOrigin, clientId, clientSecret, redirect }) {

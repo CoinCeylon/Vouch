@@ -1,0 +1,11 @@
+{
+  "name": "vouch",
+  "private": true,
+  "workspaces": [
+    "packages/sso",
+    "apps/passkey-demo"
+  ],
+  "scripts": {
+    "passkey-demo": "npm start --workspace @vouch/passkey-demo"
+  }
+}

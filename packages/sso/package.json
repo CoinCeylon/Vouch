@@ -1,18 +1,22 @@
 {
   "name": "@vouch/sso",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/identity-provider.js",
+    "./http": "./src/http.js"
+  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "sso": "node src/main.js"
+    "sso": "node ../../apps/passkey-demo/src/main.js"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.3",
     "express": "^5.3.0",
-    "oidc-provider": "^9.16.1",
-    "openid-client": "^6.9.1"
+    "oidc-provider": "^9.16.1"
   }
 }
