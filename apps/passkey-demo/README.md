@@ -1,27 +1,33 @@
-# Passkey demo
+# Passkey SSO demo
 
-With Node.js 22 LTS or a later LTS release, run these commands from the repository root.
+The pilot runs one Vouch provider and two apps. The first uses `@vouch/sdk`. The second uses standard OIDC with `openid-client`.
+
+## Start locally
+
+Use Node.js 22+, Chrome with a passkey authenticator, and a PostgreSQL database. For example, start a development database with Docker.
+
+```sh
+docker run --name vouch-db -e POSTGRES_PASSWORD=vouch-local -e POSTGRES_DB=vouch -p 127.0.0.1:5432:5432 -d postgres:17
+```
+
+From the repository root, run the following once. Keep the generated private configuration for future runs.
 
 ```sh
 npm ci
+npm run configure-passkey-demo
+```
+
+Then start the demo. Adjust the connection string if you used an existing PostgreSQL instance.
+
+```sh
+export VOUCH_CONFIG="$PWD/.env.vouch.json"
+export DATABASE_URL="postgresql://postgres:vouch-local@127.0.0.1:5432/vouch"
 npm run passkey-demo
 ```
 
-Open http://127.0.0.1:3001 in a browser with a passkey authenticator. Choose
-**Sign in**, **Create a passkey**, and **Use a passkey**, then allow the reference
-app to sign in. The final page shows your pairwise account ID. To repeat the flow
-with the same passkey, clear site cookies for both hosts while keeping the
-server running, then choose **Use a passkey**.
+1. Open http://127.0.0.1:3001. Choose **Sign in**, **Create a passkey**, **Use a passkey**, then **Allow**.
+2. In the same browser profile, open http://direct.localhost:3002 and choose **Sign in**. Allow access when prompted. Vouch reuses its session and issues a different pairwise account ID for this app.
+3. Select **Use a fresh passkey** to require a new assertion. Select **Sign out** and confirm at Vouch to end the shared Vouch session. The other app's current session still works. Its next authorization after the local session expires requires a passkey.
+4. Restart the launcher with the same database and configuration. The provider keeps the passkey, session, and pairwise account IDs. The demo apps keep their local sessions in memory, so sign in again to reattach the app session.
 
-- The authenticator holds the private key and handles the PIN or biometric prompt.
-- The provider at http://localhost:3000 holds public credentials, one-time
-  challenges, and the OIDC session. A separate assertion signs the user in
-  after enrollment.
-- The reference app keeps the PKCE verifier, state, and nonce on the server
-  during sign-in. After checking the signed ID token, it stores the pairwise
-  subject behind its own session cookie.
-
-The [reference app routes](src/reference-app.js) live in this workspace. The
-[SSO package](../../packages/sso/README.md) owns the provider and passkey ceremony.
-Both servers bind to loopback and use temporary state. Restarting clears enrollments,
-grants, and sessions. Old passkeys may still appear in your authenticator.
+The [provider runbook](../../packages/sso/README.md) covers deployment and standard OIDC. The [SDK README](../../packages/sdk/README.md) covers app integration.

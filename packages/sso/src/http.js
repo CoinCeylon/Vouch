@@ -4,7 +4,8 @@ import express from 'express';
 export const ttl = 300_000;
 export const opaque = () => randomBytes(32).toString('base64url');
 
-export function site(origin) {
+export function site(origin, formTargets = []) {
+  const formOrigins = [...new Set(formTargets.map((url) => new URL(url).origin))];
   const site = express();
   site.disable('x-powered-by');
   site.use((req, res, next) => {
@@ -12,7 +13,7 @@ export function site(origin) {
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'strict-origin',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self' http://localhost:3000 http://127.0.0.1:3001; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': `default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self' ${formOrigins.join(' ')}; frame-ancestors 'none'; base-uri 'none'`,
     });
     if (req.get('host') !== new URL(origin).host) return res.sendStatus(400);
     next();

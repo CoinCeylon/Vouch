@@ -1,4 +1,4 @@
-import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Provider } from 'oidc-provider';
@@ -9,54 +9,39 @@ import {
 
 // Cookies are scoped to a host, regardless of port. Use different loopback
 // hostnames so the provider and the reference app keep their cookies separate.
-import { consume, expireEntries, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
+import { opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
+import { createAdapter } from './postgres.js';
 
-// Runs on our servers. Owns passkeys, consent, and token issuance.
-export function createIdentityProvider({ issuer, clientId, clientSecret, redirect }) {
-  const subjectSecret = opaque();
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const credentials = new Map();
-  const accounts = new Set();
-  const challenges = new Map();
-  expireEntries(challenges);
-
-  // Runs on our identity provider server. The provider owns its user records,
-  // signing keys, login sessions, and decisions about what claims to issue.
-  // oidc-provider handles discovery, authorization codes, token issuance, and
-  // the protocol's cookies. The routes below supply login and consent decisions.
+export function createIdentityProvider({ issuer, clients, signingKey, cookieSecret, subjectSecret, rpID, pool, trustProxy = false }) {
+  const origin = new URL(issuer).origin;
+  const secure = origin.startsWith('https:');
   const provider = new Provider(issuer, {
-    // signing keys for tokens
-    jwks: { keys: [{ ...privateKey.export({ format: 'jwk' }), kid: 'local', alg: 'RS256', use: 'sig' }] },
-    // cookie options to send integrating apps
-    cookies: { keys: [opaque()], short: { sameSite: 'lax' }, long: { sameSite: 'lax' } },
-    // we are registering all the applications on our auth platform. THis is static definition.
-    // there is a way to have it be dynamically loaded.
-    clients: [{
-      client_id: clientId, client_secret: clientSecret, redirect_uris: [redirect],
+    adapter: createAdapter(pool),
+    jwks: { keys: [signingKey] },
+    cookies: { keys: [cookieSecret], short: { sameSite: 'lax', secure }, long: { sameSite: 'lax', secure } },
+    clients: clients.map(({ id, name, secret, redirectUri, postLogoutRedirectUri }) => ({
+      client_id: id, client_secret: secret, client_name: name, redirect_uris: [redirectUri],
+      post_logout_redirect_uris: [postLogoutRedirectUri], require_auth_time: true,
       grant_types: ['authorization_code'], response_types: ['code'],
       token_endpoint_auth_method: 'client_secret_basic', subject_type: 'pairwise',
-    }],
-    // Derive the app-facing subject from the private account ID and OIDC
-    // sector. The same account gets a stable subject within a sector for this run.
+    })),
     subjectTypes: ['pairwise'],
-    // the function that generates the identifier to send the integrating application.
     pairwiseIdentifier: (_ctx, account, client) => createHmac('sha256', subjectSecret)
       .update(JSON.stringify([client.sectorIdentifier, account])).digest('base64url'),
     scopes: ['openid'],
     pkce: { required: () => true },
-    features: { devInteractions: { enabled: false } },
+    features: { devInteractions: { enabled: false }, rpInitiatedLogout: { enabled: true } },
     interactions: { url: (_ctx, { uid }) => '/interaction/' + uid },
-    findAccount: (_ctx, accountId) => accounts.has(accountId)
-      ? { accountId, claims: () => ({ sub: accountId }) }
-      : undefined,
+    async findAccount(_ctx, accountId) {
+      const { rowCount } = await pool.query('SELECT 1 FROM vouch_accounts WHERE id = $1', [accountId]);
+      return rowCount ? { accountId, claims: () => ({ sub: accountId }) } : undefined;
+    },
   });
+  provider.proxy = trustProxy;
 
   // Runs on our identity provider server. It serves the login and consent
   // pages and verifies WebAuthn responses sent from the user's browser.
-  // we're providing the reference application with the webauthn and passkey
-  // js files so that the reference application does not need to install these.
-  // These should be bundled in with our sdk
-  const idp = site(issuer);
+  const idp = site(origin, clients.map(({ redirectUri, postLogoutRedirectUri }) => [redirectUri, postLogoutRedirectUri]).flat());
   idp.get('/webauthn.js', (_req, res) => res.sendFile(fileURLToPath(new URL('../dist/bundle/index.umd.min.js', import.meta.resolve('@simplewebauthn/browser')))));
   idp.get('/passkey.js', (_req, res) => res.sendFile(fileURLToPath(new URL('./passkey.js', import.meta.url))));
 
@@ -72,22 +57,23 @@ export function createIdentityProvider({ issuer, clientId, clientSecret, redirec
   }
 
   idp.get(interaction, async (req, res) => {
-    const { prompt } = await details(req, res);
+    const { prompt, params } = await details(req, res);
     if (prompt.name === 'login') {
       return page(res, 'Sign in with a passkey',
         '<button id="register">Create a passkey</button> <button id="authenticate">Use a passkey</button>'
         + '<p role="status"></p><script defer src="/webauthn.js"></script><script defer src="/passkey.js"></script>');
     }
     if (prompt.name === 'consent') {
-      return page(res, 'Sign in to the reference app',
-        '<p>The app will receive a unique account ID.</p><form method="post" action="./'
+      const name = clients.find(({ id }) => id === params.client_id)?.name ?? 'the requesting app';
+      const escapedName = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      return page(res, 'Allow sign-in', '<p>' + escapedName + ' will receive an app-specific account ID.</p><form method="post" action="./'
         + req.params.uid + '/consent"><button name="decision" value="allow">Allow</button> '
         + '<button name="decision" value="deny">Deny</button></form>');
     }
     res.sendStatus(400);
   });
 
-  idp.post(interaction + '/consent', sameOrigin(issuer), express.urlencoded({ extended: false, limit: '1kb' }), async (req, res) => {
+  idp.post(interaction + '/consent', sameOrigin(origin), express.urlencoded({ extended: false, limit: '1kb' }), async (req, res) => {
     const { prompt, params, session, grantId } = await details(req, res, 'consent');
     if (req.body?.decision !== 'allow') {
       return provider.interactionFinished(req, res, { error: 'access_denied' }, { mergeWithLastSubmission: false });
@@ -100,8 +86,7 @@ export function createIdentityProvider({ issuer, clientId, clientSecret, redirec
     return provider.interactionFinished(req, res, { consent: { grantId: await grant.save() } }, { mergeWithLastSubmission: true });
   });
 
-  const rpID = 'localhost';
-  idp.post(interaction + '/:ceremony/options', sameOrigin(issuer), async (req, res) => {
+  idp.post(interaction + '/:ceremony/options', sameOrigin(origin), async (req, res) => {
     const { uid } = await details(req, res, 'login');
     const { ceremony } = req.params;
     const account = opaque();
@@ -119,38 +104,57 @@ export function createIdentityProvider({ issuer, clientId, clientSecret, redirec
     } else {
       return res.sendStatus(404);
     }
-    challenges.set(uid, { ceremony, account, challenge: options.challenge, expires: Date.now() + ttl });
+    await pool.query(
+      `INSERT INTO vouch_ceremonies (interaction_id, ceremony, account_id, challenge, expires_at)
+       VALUES ($1, $2, $3, $4, to_timestamp($5 / 1000.0))
+       ON CONFLICT (interaction_id) DO UPDATE SET ceremony = excluded.ceremony,
+       account_id = excluded.account_id, challenge = excluded.challenge, expires_at = excluded.expires_at`,
+      [uid, ceremony, account, options.challenge, Date.now() + ttl],
+    );
     res.json(options);
   });
 
-  idp.post(interaction + '/:ceremony/verify', sameOrigin(issuer), express.json({ limit: '32kb' }), async (req, res) => {
+  idp.post(interaction + '/:ceremony/verify', sameOrigin(origin), express.json({ limit: '32kb' }), async (req, res) => {
     const { uid } = await details(req, res, 'login');
-    const pending = consume(challenges, uid);
-    if (!pending || pending.ceremony !== req.params.ceremony) return res.sendStatus(400);
+    const { rows: [pending] } = await pool.query(
+      `DELETE FROM vouch_ceremonies WHERE interaction_id = $1 AND ceremony = $2
+       AND expires_at > now() RETURNING account_id, challenge`, [uid, req.params.ceremony],
+    );
+    if (!pending) return res.sendStatus(400);
     const checks = {
-      response: req.body, expectedChallenge: pending.challenge, expectedOrigin: issuer,
+      response: req.body, expectedChallenge: pending.challenge, expectedOrigin: origin,
       expectedRPID: rpID, requireUserVerification: true,
     };
-    // Enrollment stores the public credential. A separate assertion below
-    // is what lets the provider complete the login interaction.
-    if (pending.ceremony === 'register') {
+    // A separate assertion signs the user in after enrollment.
+    if (req.params.ceremony === 'register') {
       const { verified, registrationInfo } = await verifyRegistrationResponse(checks);
-      if (!verified || credentials.has(registrationInfo.credential.id)) return res.sendStatus(400);
-      accounts.add(pending.account);
-      credentials.set(registrationInfo.credential.id, { account: pending.account, credential: registrationInfo.credential });
+      if (!verified) return res.sendStatus(400);
+      const { id, publicKey, counter } = registrationInfo.credential;
+      await pool.query(
+        `WITH account AS (INSERT INTO vouch_accounts (id) VALUES ($1) RETURNING id)
+         INSERT INTO vouch_passkeys (account_id, id, public_key, counter)
+         SELECT id, $2, $3, $4 FROM account`,
+        [pending.account_id, id, Buffer.from(publicKey), counter],
+      );
       return res.sendStatus(204);
     }
-    const entry = credentials.get(req.body?.id);
-    if (!entry || req.body.response?.userHandle !== entry.account) return res.sendStatus(400);
-    // Verify against a snapshot. If another assertion advances the stored
-    // counter while verification is pending, reject this stale update.
-    const counter = entry.credential.counter;
-    const result = await verifyAuthenticationResponse({ ...checks, credential: { ...entry.credential } });
-    if (!result.verified || entry.credential.counter !== counter) return res.sendStatus(400);
-    entry.credential.counter = result.authenticationInfo.newCounter;
+    if (typeof req.body?.id !== 'string') return res.sendStatus(400);
+    const { rows: [entry] } = await pool.query(
+      'SELECT id, account_id, public_key, counter, revision FROM vouch_passkeys WHERE id = $1', [req.body.id],
+    );
+    if (!entry || req.body.response?.userHandle !== entry.account_id) return res.sendStatus(400);
+    const result = await verifyAuthenticationResponse({
+      ...checks, credential: { id: entry.id, publicKey: entry.public_key, counter: Number(entry.counter) },
+    });
+    if (!result.verified) return res.sendStatus(400);
+    const { rowCount } = await pool.query(
+      'UPDATE vouch_passkeys SET counter = $1, revision = revision + 1 WHERE id = $2 AND revision = $3',
+      [result.authenticationInfo.newCounter, entry.id, entry.revision],
+    );
+    if (!rowCount) return res.sendStatus(400);
     // The browser called this route through fetch. Give it the provider's
     // resume URL so it can continue through a top-level navigation.
-    const next = await provider.interactionResult(req, res, { login: { accountId: entry.account } }, { mergeWithLastSubmission: false });
+    const next = await provider.interactionResult(req, res, { login: { accountId: entry.account_id } }, { mergeWithLastSubmission: false });
     res.json({ next });
   });
 

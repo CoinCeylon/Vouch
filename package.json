@@ -3,9 +3,13 @@
   "private": true,
   "workspaces": [
     "packages/sso",
-    "apps/passkey-demo"
+    "apps/passkey-demo",
+    "packages/sdk"
   ],
   "scripts": {
-    "passkey-demo": "npm start --workspace @vouch/passkey-demo"
+    "passkey-demo": "npm run build && npm start --workspace @vouch/passkey-demo",
+    "build": "npm run build --workspace @vouch/sdk",
+    "sso": "npm start --workspace @vouch/sso",
+    "configure-passkey-demo": "node apps/passkey-demo/scripts/configure.js"
   }
 }

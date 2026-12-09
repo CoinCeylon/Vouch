@@ -5,18 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/identity-provider.js",
-    "./http": "./src/http.js"
+    "./http": "./src/http.js",
+    "./config": "./src/config.js",
+    "./runtime": "./src/runtime.js"
   },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "sso": "node ../../apps/passkey-demo/src/main.js"
+    "sso": "npm --prefix ../.. run passkey-demo",
+    "start": "node src/server.js"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.3",
     "express": "^5.3.0",
-    "oidc-provider": "^9.16.1"
+    "oidc-provider": "^9.16.1",
+    "pg": "8.13.1"
   }
 }

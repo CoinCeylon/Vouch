@@ -9,6 +9,7 @@
     "start": "node src/main.js"
   },
   "dependencies": {
+    "@vouch/sdk": "0.0.0",
     "@vouch/sso": "0.0.0",
     "openid-client": "^6.9.1"
   }
