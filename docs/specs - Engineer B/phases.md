@@ -19,7 +19,7 @@ Network: Midnight **Preprod** only. Out of scope: **SMS** (proposal: email only;
 | P0 Setup | Dec 8 | Together for SHARED.md, then solo | Toolchain installed, proof server answers, funded Preprod wallet with DUST, real versions in SHARED.md pinned table and A told | Done (2026-12-09) |
 | P1 Go/no-go on Midnight | Dec 8 to 9 | Parallel with A (A does passkey login) | Contract with Schnorr check, receipt and nullifier runs on Preprod, replay rejected, numbers and problems written to open-questions | Not started |
 | Sync 1 | End of Dec 9 | Together with A | Go or no-go decided; credential v1 and receipt shape locked; use case decided | Not started |
-| P2 Build on fixtures | Dec 10 to 11 | Parallel with A | Codec, signing helper, fixtures, fake reader shipped to A; wallet works end to end against A's fake handoff and a fake issuer | Not started |
+| P2 Build on fixtures | Dec 10 to 11 | Parallel with A | Codec, signing helper, fixtures, fake reader shipped to A; wallet works end to end against A's fake handoff and a fake issuer | In progress: all done except S4 (call with A) ([P2-T01.md](P2-T01.md)) |
 | P3 Integrate email | Dec 11 to 12 | Together with A | First end-to-end run (real handoff, real issuer, real receipt reader on Preprod) works | Not started |
 | P4 Use case and hardening | Dec 12 to 13 | Parallel with A | Domain claim and uniqueness decision in; replay, expiry, wrong-channel tests pass; failures and timeouts handled | Not started |
 | P5 Demo and submit | Dec 13 to 14 noon (Sri Lanka time) | Together with A | Submitted before noon | Not started |
@@ -73,16 +73,16 @@ Detail: [P1-T01.md](P1-T01.md)
 
 ## P2 Build on fixtures (Dec 10 to 11)
 
-Task files: made later with `/architect` when the phase starts.
+Detail: [P2-T01.md](P2-T01.md)
 
-1. [ ] S1 Credential codec (encode, decode, versioned)
-2. [ ] S2 Signing helper, test vector and fixture credential
-3. [ ] S3 Fake receipt reader
-4. [ ] S4 Handoff call with A: give signing helper and fixtures, get fake handoff
-5. [ ] S5 Wallet: read handoff, create secret, derive values
-6. [ ] S6 Wallet: OTP entry against a fake issuer
-7. [ ] S7 Wallet: proving and registering the receipt
-8. [ ] S8 Wallet: status screens and error cases
+1. [x] S1 Credential codec (encode, decode, versioned)
+2. [x] S2 Signing helper, test vector and fixture credential
+3. [x] S3 Fake receipt reader
+4. [ ] S4 Handoff call with A: give signing helper and fixtures, get fake handoff (hand-over list ready in P2-T01.md)
+5. [x] S5 Wallet: read handoff, create secret, derive values
+6. [x] S6 (against B's dev fake issuer) Wallet: OTP entry against a fake issuer
+7. [x] S7 Wallet: proving and registering the receipt (Preprod, 2026-12-10: tx 00556636…5baee, block 3786087, 70.5 s)
+8. [x] S8 Wallet: status screens and error cases
 
 ## P3 Integrate email (Dec 11 to 12)
 
