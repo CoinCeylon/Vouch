@@ -16,12 +16,13 @@ Each engineer edits only their own section.
 - **P4 S3 done (2026-12-10):** 11 local claim-circuit rule tests (replay, expiry, deadline, wrong channel, tampering, wrong issuer, wrong wallet, privacy) in `packages/credential/test/claim-circuit.test.js`; credential suite 18 of 18 (P4-T01.md). P4 S2: no per-person tag (#3). P4 S1 domain claim: ask A before the P3 S1 redeploy.
 - **P4 S4 done (2026-12-10):** wallet failure handling: 15 s request timeout, Lace decline retryable, final contract rejections with plain messages, chain check after a failed submit (#33), time warning. Wallet suite 9 of 9. Also #37 fixed in the reader (17 of 17), #36 decided (indexer is finalized-only), #16 updated, #38 A's claim gate is compatible. Preprod: `check-live` ALL OK; wallet run with a Lace decline then retry, Done tx `0052bbbb…adeb5b`, block 3789197, 73.3 s. Branch `b/p4-hardening`.
 - **P5 S2 notes done:** `packages/wallet/SETUP.md` (Lace, faucet, DUST, proof server, Blockfrost id, error table). Screen recording to do.
+- **P5 S1 draft and S3 (B part) done (2026-12-10):** demo script draft with pre-flight, talk track and fallbacks; B READMEs updated; licence scan (#39 GPL via a Midnight dependency, low). See P5-T01.md.
 - **Next:**
   1. Open the P1 PR and merge it first (#15, #35).
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
   3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
   4. P3: A sends the real issuer public key(s); B redeploys the claim contract with them pinned and builds the real receipt reader (P3 S2).
-- **Open:** #28b, #29, #35; P4 S1 domain claim: needed, waiting on A; must land before the P3 S1 redeploy.
+- **Open:** #28b, #29, #35, #39; P4 S1 domain claim: needed, waiting on A; must land before the P3 S1 redeploy.
 
 ## A (friend)
 

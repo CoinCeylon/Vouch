@@ -100,7 +100,7 @@ Detail: [P2-T01.md](P2-T01.md)
 
 ## P5 Demo and submit (Dec 13 to 14 noon Sri Lanka time)
 
-1. [ ] S1 Demo script and rehearsal
+1. [ ] S1 Demo script and rehearsal (draft 2026-12-10 in [P5-T01.md](P5-T01.md); A to confirm, rehearsal to do)
 2. [ ] S2 Wallet setup notes and a backup screen recording (notes done 2026-12-10: `packages/wallet/SETUP.md`; recording to do)
-3. [ ] S3 README and licence check
+3. [ ] S3 README and licence check (B's READMEs and licence scan done 2026-12-10, [P5-T01.md](P5-T01.md); root README with A)
 4. [ ] S4 Submit before noon
