@@ -21,4 +21,6 @@ const client = await createVouchClient({
 
 Implement `TransactionStore.save` and `TransactionStore.take` using your app's server-side store. `take` must atomically delete and return only a row matching both state and browser binding. Use `expiresAt` to prune stale entries. The SDK also checks expiry during the callback. Keep the verifier, nonce, client secret and tokens out of browser storage and logs. Set `allowLoopbackHttp` only for local development.
 
+To request a verified contact claim, pass `verification: 'email'` or `verification: 'sms'` to `beginSignIn`. With a provider that enables contact verification, `completeSignIn` returns the same channel in `verification` after validating the matching boolean claim in the signed ID token. A missing or false claim fails the callback. See the [local contact demo](../../apps/demo/README.md).
+
 See the [working demo](../../apps/passkey-demo/README.md) for routes and cookies.

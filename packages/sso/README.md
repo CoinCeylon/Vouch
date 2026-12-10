@@ -8,6 +8,8 @@ Follow the [two-app walkthrough](../../apps/passkey-demo/README.md). Run `npm ru
 
 See the [sign-in and wallet handoff walkthrough](fixtures/fake-handoff/README.md) for sequence diagrams and a local fixture that B’s wallet can use.
 
+The [local contact demo](../../apps/demo/README.md) adds email and SMS verification with a local inbox and stubs for the wallet and receipt reader. Its launcher supplies the contact adapters explicitly. The standalone provider remains a passkey-only configuration.
+
 ## Deploy the provider
 
 1. Create a PostgreSQL database for Vouch. The database role needs access to the Vouch tables and permission to create them on first start. Start with an empty database and enroll new passkeys.

@@ -99,10 +99,10 @@ type HandoffRequest = {
 POST {ssoOrigin}/v1/handoff/{handoffToken}/receipt
 body: { expectedReceipt: Hex32 }
 204 → bound to the pending interaction
-409 → a receipt is already registered · 410 → expired or used
+409 → digest already reserved by another interaction · 410 → expired or used
 ```
 
-The paths and status codes are TO CONFIRM by A. A owns expiry, consumption and the binding to the pending interaction.
+A’s pilot implements these paths and status codes. Receipt registration reserves the digest across interactions. A owns expiry, consumption and the binding to the pending interaction. The interface remains draft until both engineers agree.
 
 **Origin allowlist rule (wallet, B).** The wallet accepts the `sso` origin from the handoff URL only if it is in a configured allowlist. Otherwise it refuses, makes no request to that origin, and shows an error.
 

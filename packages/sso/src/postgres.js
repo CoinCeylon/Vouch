@@ -7,12 +7,13 @@ export async function openDatabase(connectionString) {
   const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 5_000 });
   pool.on('error', () => console.error('PostgreSQL idle connection failed'));
   try {
-    const migration = await readFile(new URL('../migrations/001-initial.sql', import.meta.url), 'utf8');
     const connection = await pool.connect();
     try {
       await connection.query('BEGIN');
       await connection.query('SELECT pg_advisory_xact_lock(1903456001)');
-      await connection.query(migration);
+      for (const file of ['001-initial.sql', '002-contact.sql']) {
+        await connection.query(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'));
+      }
       await connection.query('COMMIT');
     } catch (error) {
       await connection.query('ROLLBACK');
@@ -86,6 +87,8 @@ export function startCleanup(pool) {
     try {
       await pool.query('DELETE FROM vouch_ceremonies WHERE expires_at <= now()');
       await pool.query('DELETE FROM vouch_oidc WHERE expires_at <= now()');
+      await pool.query(`DELETE FROM vouch_contact_requests
+        WHERE deadline < extract(epoch from now()) - 3600`);
     } catch {
       console.error('SSO expiry cleanup failed');
     }

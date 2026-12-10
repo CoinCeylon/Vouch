@@ -11,10 +11,12 @@ import {
 // hostnames so the provider and the reference app keep their cookies separate.
 import { opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
 import { createAdapter } from './postgres.js';
+import { contactClaims, contactScopes, createContactVerification } from './contact.js';
 
-export function createIdentityProvider({ issuer, clients, signingKey, cookieSecret, subjectSecret, rpID, pool, trustProxy = false }) {
+export function createIdentityProvider({ issuer, clients, signingKey, cookieSecret, subjectSecret, rpID, pool, trustProxy = false, contact }) {
   const origin = new URL(issuer).origin;
   const secure = origin.startsWith('https:');
+  const verification = contact && createContactVerification({ ...contact, origin, pool });
   const provider = new Provider(issuer, {
     adapter: createAdapter(pool),
     jwks: { keys: [signingKey] },
@@ -28,20 +30,32 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
     subjectTypes: ['pairwise'],
     pairwiseIdentifier: (_ctx, account, client) => createHmac('sha256', subjectSecret)
       .update(JSON.stringify([client.sectorIdentifier, account])).digest('base64url'),
-    scopes: ['openid'],
+    scopes: verification ? ['openid', ...contactScopes] : ['openid'],
+    ...(verification && {
+      claims: Object.fromEntries(contactScopes.map((scope) => [scope, [scope]])),
+      conformIdTokenClaims: false,
+    }),
     pkce: { required: () => true },
     features: { devInteractions: { enabled: false }, rpInitiatedLogout: { enabled: true } },
-    interactions: { url: (_ctx, { uid }) => '/interaction/' + uid },
-    async findAccount(_ctx, accountId) {
+    interactions: { url: (_ctx, { uid }) => '/interaction/' + uid, ...(verification && { policy: verification.policy }) },
+    async findAccount(_ctx, accountId, token) {
       const { rowCount } = await pool.query('SELECT 1 FROM vouch_accounts WHERE id = $1', [accountId]);
-      return rowCount ? { accountId, claims: () => ({ sub: accountId }) } : undefined;
+      if (!rowCount) return undefined;
+      return { accountId, async claims(use) {
+        const channel = verification && use === 'id_token' && token instanceof provider.AuthorizationCode
+          ? await verification.verifiedChannel(token.grantId, accountId, token.sessionUid, token.clientId)
+          : undefined;
+        return { sub: accountId, ...(channel && { [contactClaims[channel]]: true }) };
+      } };
     },
   });
   provider.proxy = trustProxy;
 
   // Runs on our identity provider server. It serves the login and consent
   // pages and verifies WebAuthn responses sent from the user's browser.
-  const idp = site(origin, clients.map(({ redirectUri, postLogoutRedirectUri }) => [redirectUri, postLogoutRedirectUri]).flat());
+  const formTargets = clients.flatMap(({ redirectUri, postLogoutRedirectUri }) => [redirectUri, postLogoutRedirectUri]);
+  if (contact) formTargets.push(contact.walletOrigin);
+  const idp = site(origin, formTargets);
   idp.get('/webauthn.js', (_req, res) => res.sendFile(fileURLToPath(new URL('../dist/bundle/index.umd.min.js', import.meta.resolve('@simplewebauthn/browser')))));
   idp.get('/passkey.js', (_req, res) => res.sendFile(fileURLToPath(new URL('./passkey.js', import.meta.url))));
 
@@ -56,8 +70,13 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
     return value;
   }
 
+  verification?.mount(idp, provider, details);
+
   idp.get(interaction, async (req, res) => {
-    const { prompt, params } = await details(req, res);
+    const { uid, prompt, params } = await details(req, res);
+    if (verification && prompt.name === verification.promptName) {
+      return verification.render(res, params.scope, uid);
+    }
     if (prompt.name === 'login') {
       return page(res, 'Sign in with a passkey',
         '<button id="register">Create a passkey</button> <button id="authenticate">Use a passkey</button>'

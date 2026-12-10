@@ -1,9 +1,13 @@
 import * as oidc from 'openid-client';
 
+export type ContactChannel = 'email' | 'sms';
+const contactScopes = { email: 'verified_email_control', sms: 'verified_phone_control' };
+
 export interface LoginTransaction {
   verifier: string;
   nonce: string;
   forceReauth: boolean;
+  verification?: ContactChannel;
   expiresAt: number;
 }
 
@@ -28,6 +32,7 @@ export interface SignInResult {
   subject: string;
   authenticatedAt: number;
   logoutHint: string;
+  verification?: ContactChannel;
 }
 
 export class VouchError extends Error {
@@ -65,15 +70,21 @@ export async function createVouchClient(options: VouchClientConfig) {
   }
 
   return {
-    async beginSignIn({ browserBinding, forceReauth = false }: { browserBinding: string; forceReauth?: boolean }): Promise<URL> {
+    async beginSignIn({ browserBinding, forceReauth = false, verification }: {
+      browserBinding: string; forceReauth?: boolean; verification?: ContactChannel;
+    }): Promise<URL> {
+      if (verification !== undefined && verification !== 'email' && verification !== 'sms') {
+        throw new TypeError('Unknown contact verification channel');
+      }
       if (!browserBinding) throw new TypeError('A browser binding is required');
       const state = oidc.randomState();
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();
       const codeChallenge = await oidc.calculatePKCECodeChallenge(verifier);
-      await transactions.save(state, browserBinding, { verifier, nonce, forceReauth, expiresAt: Date.now() + 300_000 });
+      const lifetime = verification ? 900_000 : 300_000;
+      await transactions.save(state, browserBinding, { verifier, nonce, forceReauth, verification, expiresAt: Date.now() + lifetime });
       return oidc.buildAuthorizationUrl(client, {
-        redirect_uri: redirectUri, response_type: 'code', scope: 'openid',
+        redirect_uri: redirectUri, response_type: 'code', scope: verification ? 'openid ' + contactScopes[verification] : 'openid',
         code_challenge_method: 'S256', code_challenge: codeChallenge, nonce, state,
         ...(forceReauth ? { prompt: 'login', max_age: '0' } : {}),
       });
@@ -98,7 +109,12 @@ export async function createVouchClient(options: VouchClientConfig) {
         if (!tokens.id_token || !claims?.sub || !Number.isInteger(claims.auth_time) || claims.auth_time === undefined) {
           throw new VouchError('invalid_callback');
         }
-        return { issuer: claims.iss, subject: claims.sub, authenticatedAt: claims.auth_time, logoutHint: tokens.id_token };
+        const verification = transaction.verification;
+        if (verification && claims[contactScopes[verification]] !== true) {
+          throw new VouchError('invalid_callback');
+        }
+        return { issuer: claims.iss, subject: claims.sub, authenticatedAt: claims.auth_time, logoutHint: tokens.id_token,
+          ...(verification && { verification }) };
       } catch (cause) {
         if (cause instanceof VouchError) throw cause;
         if (cause instanceof oidc.AuthorizationResponseError && cause.error === 'access_denied') {
