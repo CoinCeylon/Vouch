@@ -31,7 +31,7 @@ open http://localhost:5175/dev/start      # starts a fresh handoff; the OTP code
 | Variable | Default |
 | --- | --- |
 | `VITE_SSO_ALLOWLIST` | `http://localhost:5175,http://127.0.0.1:3003` (B's dev fake A, A's fake handoff; exact origins) |
-| `VITE_ISSUER_ORIGIN` | `http://localhost:5175` |
+| `VITE_ISSUER_ORIGIN` | `http://localhost:5175` (B's dev fake). A's issuer for P3: `http://issuer.localhost:3004` |
 | `VITE_CONTRACT_ADDRESS` | P1 S7b contract `6b94…b1ac` (TEST-ONLY keys pinned) |
 | `VITE_ISSUER_PK_EMAIL` / `_SMS` | TEST-ONLY fixture public keys, as JSON `{"x":"…","y":"…"}` |
 
