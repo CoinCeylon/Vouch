@@ -9,8 +9,8 @@ import { CostModel } from '@midnightntwrk/midnight-js-protocol/v9';
 import { CompiledContract } from '@midnightntwrk/midnight-js-protocol/v9/compact-js';
 import { networks, validatePassword } from '@midnightntwrk/midnight-js-utils';
 import { Contract } from '@vouch/credential/generated/vouch-claim.js';
-import { hexToBytes, toClaimArgs, channelToCode } from '@vouch/credential';
-import { WalletError } from './flow.js';
+import { decodeClaimState, hexToBytes, toClaimArgs, channelToCode } from '@vouch/credential';
+import { WalletError, classifyClaimError } from './flow.js';
 
 const NETWORK_ID = 'preprod';
 
@@ -45,7 +45,8 @@ export async function connectLace(blockfrostId) {
   const wallets = Object.values(window.midnight ?? {}).filter((w) => typeof w?.connect === 'function' && String(w.apiVersion).startsWith('4.'));
   const lace = wallets.find((w) => w.rdns === 'io.lace.wallet') ?? wallets[0];
   if (!lace) throw new WalletError('lace_missing');
-  const api = await lace.connect(NETWORK_ID);
+  let api;
+  try { api = await lace.connect(NETWORK_ID); } catch (e) { throw classifyClaimError(e); }
   const status = await api.getConnectionStatus();
   if (status.status !== 'connected' || status.networkId !== NETWORK_ID) throw new WalletError('lace_network', JSON.stringify(status));
   const dust = await api.getDustBalance();
@@ -91,9 +92,7 @@ export async function submitClaim({ providers, dbName }, { contractAddress, cred
     onPhase('submitted');
     return { txId: res.public?.txId, blockHeight: res.public?.blockHeight };
   } catch (e) {
-    const msg = String(e?.message ?? e);
-    const known = msg.match(/failed assert: ([\w ]+)/)?.[1];
-    throw new WalletError(known ? 'claim_rejected' : 'claim_failed', known ?? msg);
+    throw classifyClaimError(e);
   } finally {
     // Midnight.js 6 scopes private state per contract. Cleanup must never hide the claim's real result.
     try { await providers.privateStateProvider.forContract(contractAddress).remove(privateStateId); }
@@ -101,3 +100,12 @@ export async function submitClaim({ providers, dbName }, { contractAddress, cred
     dropDatabase(dbName);
   }
 }
+
+// #33: is this request's receipt on chain with the right channel? Used after a failed or replayed submit, because a
+// claim can land even when the wallet saw an error (e.g. the confirmation wait timed out).
+export async function findReceipt({ providers }, { contractAddress, expectedReceipt, channel }) {
+  const read = await providers.publicDataProvider.queryContractState(contractAddress);
+  if (!read) return false;
+  return decodeClaimState(read.contractState.serialize()).receipts.get(expectedReceipt) === channelToCode(channel);
+}
+
