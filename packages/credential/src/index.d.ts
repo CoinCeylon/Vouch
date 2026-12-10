@@ -34,6 +34,8 @@ export declare function toClaimArgs(credential: CredentialV1): {
   version: bigint; channel: bigint; serial: Uint8Array; holderCommitment: Uint8Array; expiresAt: bigint; sig: RuntimeSignature;
 };
 
+export declare function decodeClaimState(serialized: Uint8Array): { receipts: Map<Hex32, bigint>; nullifiers: Set<Hex32> };
+
 export declare function encodeCredential(credential: CredentialV1): string;
 export declare function decodeCredential(json: string): CredentialV1;
 export declare function validateCredential(value: unknown): CredentialV1;

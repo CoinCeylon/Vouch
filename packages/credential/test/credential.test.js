@@ -75,3 +75,15 @@ test('channel codes and issuer key parsing', () => {
   assert.throws(() => issuerKeyFromDecimal('-5'), CredentialFormatError);
   assert.throws(() => issuerKeyFromDecimal((2n ** 255n).toString()), CredentialFormatError);
 });
+
+test('decodeClaimState: decodes a serialized contract state without the ChargedState instanceof error', async () => {
+  const { decodeClaimState } = await import('../src/index.js');
+  const { Contract } = await import('../src/generated/vouch-claim.js');
+  const rt = await import('@midnight-ntwrk/compact-runtime');
+  const c = new Contract({ walletSecret: () => { throw new Error('unused'); } });
+  const pk = rt.jubjubSchnorrVerifyingKey(5n);
+  const init = await c.initialState(rt.createConstructorContext({}, '0'.repeat(64)), pk, pk);
+  const empty = decodeClaimState(init.currentContractState.serialize());
+  assert.equal(empty.receipts.size, 0);
+  assert.equal(empty.nullifiers.size, 0);
+});
