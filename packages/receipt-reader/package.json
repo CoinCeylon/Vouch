@@ -1,6 +1,7 @@
 {
   "name": "@vouch/receipt-reader",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "description": "Receipt reader for the Vouch claim contract on Midnight Preprod, plus a scriptable fake (Engineer B). SHARED.md \u00a73c.",

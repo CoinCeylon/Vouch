@@ -51,3 +51,5 @@ Setup for a new user (Lace, DUST, proof server, Blockfrost): [SETUP.md](SETUP.md
 - `src/chain.js`: Lace connection and the `claim` call. Uses a per-request private-state id, removed afterwards.
 - `src/main.js` and `index.html`: screens (request, code, prove, working, done, error) with a countdown.
 - `dev/fake-a.mjs`: **DEV ONLY** stand-in for A's handoff (§3a, incl. 403/404/409/410) and issuer. It is not A's fixture.
+
+Tests: `npm test`, 9 tests (flow against the DEV fake A, error mapping, timeouts). Licence: Apache 2.0, like the rest of the repo.
