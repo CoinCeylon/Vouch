@@ -96,11 +96,11 @@ Detail: [P2-T01.md](P2-T01.md)
 1. [ ] S1 Domain claim in the credential
 2. [ ] S2 Per-person tag decision and implementation
 3. [x] S3 Replay, expiry and wrong-channel tests (2026-12-10, [P4-T01.md](P4-T01.md))
-4. [ ] S4 Failure handling and timeouts
+4. [x] S4 Failure handling and timeouts (2026-12-10, [P4-T01.md](P4-T01.md), Preprod run passed)
 
 ## P5 Demo and submit (Dec 13 to 14 noon Sri Lanka time)
 
 1. [ ] S1 Demo script and rehearsal
-2. [ ] S2 Wallet setup notes and a backup screen recording
+2. [ ] S2 Wallet setup notes and a backup screen recording (notes done 2026-12-10: `packages/wallet/SETUP.md`; recording to do)
 3. [ ] S3 README and licence check
 4. [ ] S4 Submit before noon

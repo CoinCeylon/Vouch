@@ -14,13 +14,15 @@ Each engineer edits only their own section.
 - **P2 done (2026-12-10).** S4 closed with A's answers: fixtures pass on A's side, issuer shapes final (#31), wallet origin `http://localhost:5173` (#27), packages registered in A's workspace on `a/p2-handover` (#34). Branches: `b/p1-midnight-go-no-go` @ 8b58518 (P1 + SHARED), `b/p2-fixtures-wallet` @ 6baaf9d (P2, built on P1).
 - **P3 S2 done (2026-12-10):** real receipt reader. Live Preprod check ALL OK: 3 receipts finalized with the wallet's exact txIds and blocks, wrong channel `pending`, wrong network or contract `unavailable` (P3-T01.md). P3 S1 waits on A (real signer, keys, real handoff). Branch for P3: `b/p3-integrate-email`.
 - **P4 S3 done (2026-12-10):** 11 local claim-circuit rule tests (replay, expiry, deadline, wrong channel, tampering, wrong issuer, wrong wallet, privacy) in `packages/credential/test/claim-circuit.test.js`; credential suite 18 of 18 (P4-T01.md). P4 S2: no per-person tag (#3). P4 S1 domain claim: ask A before the P3 S1 redeploy.
+- **P4 S4 done (2026-12-10):** wallet failure handling: 15 s request timeout, Lace decline retryable, final contract rejections with plain messages, chain check after a failed submit (#33), time warning. Wallet suite 9 of 9. Also #37 fixed in the reader (17 of 17), #36 decided (indexer is finalized-only), #16 updated, #38 A's claim gate is compatible. Preprod: `check-live` ALL OK; wallet run with a Lace decline then retry, Done tx `0052bbbb…adeb5b`, block 3789197, 73.3 s. Branch `b/p4-hardening`.
+- **P5 S2 notes done:** `packages/wallet/SETUP.md` (Lace, faucet, DUST, proof server, Blockfrost id, error table). Screen recording to do.
 - **Next:**
   1. Open the P1 PR and merge it first (#15, #35).
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
   3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
   4. P3: A sends the real issuer public key(s); B redeploys the claim contract with them pinned and builds the real receipt reader (P3 S2).
   5. Rotate the Blockfrost key (#19).
-- **Open:** #28b, #29, #33, #35.
+- **Open:** #28b, #29, #35; P4 S1 domain claim (ask A).
 
 ## A (friend)
 
