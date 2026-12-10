@@ -12,6 +12,8 @@ Each engineer edits only their own section.
   - `contracts/`: new `npm run sync:credential` copies the compiled vouch-claim module into the credential package (managed/ is gitignored).
 - **P1 (done 2026-12-10):** GO. Deployed P1 contract used by the wallet's default config: `6b9438404b113615f5a259b8887983e68b5db0d7082f16045765858fc9fbb1ac` (S7b, TEST-ONLY keys pinned). Claim about 71 s, proving about 33 s. Details in P1-T01.md and open questions #16 to #26.
 - **P2 done (2026-12-10).** S4 closed with A's answers: fixtures pass on A's side, issuer shapes final (#31), wallet origin `http://localhost:5173` (#27), packages registered in A's workspace on `a/p2-handover` (#34). Branches: `b/p1-midnight-go-no-go` @ 8b58518 (P1 + SHARED), `b/p2-fixtures-wallet` @ 6baaf9d (P2, built on P1).
+- **P3 S2 done (2026-12-10):** real receipt reader. Live Preprod check ALL OK: 3 receipts finalized with the wallet's exact txIds and blocks, wrong channel `pending`, wrong network or contract `unavailable` (P3-T01.md). P3 S1 waits on A (real signer, keys, real handoff). Branch for P3: `b/p3-integrate-email`.
+- **P4 S3 done (2026-12-10):** 11 local claim-circuit rule tests (replay, expiry, deadline, wrong channel, tampering, wrong issuer, wrong wallet, privacy) in `packages/credential/test/claim-circuit.test.js`; credential suite 18 of 18 (P4-T01.md). P4 S2: no per-person tag (#3). P4 S1 domain claim: ask A before the P3 S1 redeploy.
 - **Next:**
   1. Open the P1 PR and merge it first (#15, #35).
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.

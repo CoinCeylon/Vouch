@@ -87,7 +87,7 @@ Detail: [P2-T01.md](P2-T01.md)
 ## P3 Integrate email (Dec 11 to 12)
 
 1. [ ] S1 Real handoff plus real issuer
-2. [ ] S2 Real receipt reader against Preprod
+2. [x] S2 Real receipt reader against Preprod (2026-12-10, [P3-T01.md](P3-T01.md))
 3. [ ] S3 First end-to-end run with A
 4. [ ] S4 Fix what breaks
 
@@ -95,7 +95,7 @@ Detail: [P2-T01.md](P2-T01.md)
 
 1. [ ] S1 Domain claim in the credential
 2. [ ] S2 Per-person tag decision and implementation
-3. [ ] S3 Replay, expiry and wrong-channel tests
+3. [x] S3 Replay, expiry and wrong-channel tests (2026-12-10, [P4-T01.md](P4-T01.md))
 4. [ ] S4 Failure handling and timeouts
 
 ## P5 Demo and submit (Dec 13 to 14 noon Sri Lanka time)
