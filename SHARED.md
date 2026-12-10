@@ -33,9 +33,10 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 | Network | **Midnight Preprod** | docs/plan (roadmap §Delivery milestones 1) |
 | Node.js | 22.23.5 (22 or newer) | B's machine, `node -v`, 2026-12-09 |
 | Compact compiler | 0.37.0 (`compact` devtools 0.5.3) | `compact compile --version`; Midnight support matrix (Preprod, ledger 9) |
-| `@midnight-ntwrk/compact-runtime` | TO CONFIRM | |
-| Midnight.js (`@midnight-ntwrk/midnight-js-*`) | TO CONFIRM | |
-| Wallet SDK (`@midnight-ntwrk/wallet*`) | TO CONFIRM | |
+| `@midnight-ntwrk/compact-runtime` | 0.22.0 | Compact 0.37.0 release notes; Midnight support matrix (Preprod, ledger 9); installed in `contracts/`, 2026-12-09 |
+| Midnight.js (`@midnightntwrk/midnight-js-*`, new npm scope) | 6.0.0 | Midnight support matrix (Preprod, ledger 9). Midnight.js 5 refuses contracts compiled with Compact 0.37.0 (`EraMismatchError`). The old `@midnight-ntwrk/midnight-js-*` packages are deprecated. Installed in `contracts/`, 2026-12-09 |
+| Wallet SDK (`@midnightntwrk/wallet-sdk`, new npm scope) | 2.0.1 | Midnight support matrix (Preprod, ledger 9); installed in `contracts/`, 2026-12-09 |
+| Preprod endpoints (node RPC, indexer) | Blockfrost-hosted, needs a Blockfrost "Midnight Preprod" project id (secret, never commit) | docs.midnight.network guides/networks-and-environments: Midnight-hosted Preprod endpoints retired 2026-11-18 |
 | Proof server (docker image tag) | `midnightntwrk/proof-server:9.0.2` | Running on B's machine, `/version` returns 9.0.2; Midnight support matrix |
 | Midnight browser extension (Lace) | 2.5.2 | B's Chrome, `chrome://extensions`, 2026-12-09 |
 | `oidc-provider` | TO CONFIRM (library named in docs/plan, version not given) | |
