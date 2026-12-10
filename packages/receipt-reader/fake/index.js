@@ -7,7 +7,7 @@
 // Each check() for a receipt returns the next scripted result; the last one repeats. Unscripted receipts are `pending`.
 // A script entry may pin a channel: { status: 'finalized', ..., channel: 'email' }. A query with a different channel
 // then gets `pending`, as SHARED.md §3c requires (a receipt recorded for another channel is never finalized).
-import { checkQuery } from '../src/index.js';
+import { checkQuery } from '../src/query.js';
 
 export const FAKE_CONTRACT_ADDRESS = '00'.repeat(32);
 

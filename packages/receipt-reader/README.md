@@ -2,7 +2,30 @@
 
 **Owner: Engineer B** · Interface: SHARED.md §3c (DRAFT)
 
-A server-side reader that A's SSO backend calls. It checks whether an expected receipt with the right channel is on the pinned contract and network, and returns `pending`, `finalized` or `unavailable`. **Only `finalized` may release a claim.** The real Preprod reader is P3 S2.
+A server-side reader that A's SSO backend calls. It checks whether an expected receipt with the right channel is on the pinned contract and network, and returns `pending`, `finalized` or `unavailable`. **Only `finalized` may release a claim.**
+
+## Real reader (Preprod, server-side only)
+
+```js
+import { createPreprodReader } from '@vouch/receipt-reader/preprod';
+import { releasesClaim } from '@vouch/receipt-reader';
+
+const reader = createPreprodReader({
+  contractAddress: CONTRACT,                                  // the pinned claim contract
+  blockfrostProjectId: process.env.BLOCKFROST_PROJECT_ID,     // secret, never in a file or a log
+  minConfirmations: 0,                                        // extra depth on top of the indexer (#36)
+  timeoutMs: 20_000,
+});
+const r = await reader.check({ expectedReceipt, channel: 'email', network: 'preprod', contractAddress: CONTRACT });
+if (releasesClaim(r)) { /* r.txId, r.blockHeight */ }
+```
+
+How it decides:
+1. It reads the contract's public `receipts` map at the latest indexed block. If the receipt is absent, or present with another channel, the result is `pending`.
+2. If it's present with the right channel, it binary-searches the first block that has it and reads that block's contract transaction (txId correlated like Midnight.js does). The result is `finalized` with that txId and block.
+3. A found receipt is cached. Any indexer or network failure, or a timeout, is `unavailable`, never `finalized`.
+
+Live check against Preprod (read-only): `read -s BLOCKFROST_PROJECT_ID && export BLOCKFROST_PROJECT_ID && npm run check-live`.
 
 ## Fake for A's claim-gate tests (`fake/`)
 

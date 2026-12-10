@@ -13,3 +13,17 @@ export declare const UNAVAILABLE_REASONS: readonly UnavailableReason[];
 export declare class ReceiptQueryError extends Error {}
 export declare function checkQuery(q: ReceiptQuery, config: ReaderConfig): ReceiptResult | null;
 export declare function releasesClaim(r: ReceiptResult | undefined): boolean;
+
+// A chain source the reader runs on (real: '@vouch/receipt-reader/preprod'; or a test double).
+export interface ChainSource {
+  tipHeight(): Promise<number>;
+  deployHeight(): Promise<number>;
+  receiptsAt(height?: number): Promise<Map<Hex32, bigint> | null>;
+  actionAt(height: number): Promise<{ txId: string; blockHeight: number }>;
+}
+export declare class SourceError extends Error { reason: 'network_error' | 'indexer_error'; }
+export type ReaderOptions = {
+  source: ChainSource; contractAddress: string; network?: 'preprod';
+  minConfirmations?: number; timeoutMs?: number; log?: (line: string) => void;
+};
+export declare function createReader(opts: ReaderOptions): ReceiptReader;
