@@ -1,0 +1,25 @@
+{
+  "WARNING": "THROWAWAY TEST-ONLY KEY. Derived from a public label. Never use it to sign anything real.",
+  "scheme": "Jubjub Schnorr (compact-runtime 0.22.0 jubjubSchnorrSign; Compact 0.37.0 jubjubSchnorrVerify)",
+  "keyDerivation": "issuerSecretKey = convertNumericToJubjubScalar(SHA-256(\"vouch:THROWAWAY-TEST-ONLY:issuer-key:v1:DO-NOT-USE\"))",
+  "issuerSecretKey_TEST_ONLY": "6453725606175326217326195526177454887397850989993703194775483968855206694115",
+  "issuerPublicKey": {
+    "x": "20773992383438460600115647066580322258900251651490416241819244554107170181445",
+    "y": "14160619242436828361033561966283633100093951727221423310162211463271750445521"
+  },
+  "message": {
+    "type": "Vector<2, Field>",
+    "value": [
+      "1",
+      "42"
+    ]
+  },
+  "signature": {
+    "announcement": {
+      "x": "2346788379710462014784930596460347133713882455933743637112848794098851450918",
+      "y": "32077662067831831016024039141393724882958598428475195842805236841980057373732"
+    },
+    "response": "2150654350884524376070037745204495468307533993523677789744788367552683322346"
+  },
+  "encoding": "Field elements and point coordinates as decimal strings (matches the SHARED.md draft; TO CONFIRM with A)"
+}
