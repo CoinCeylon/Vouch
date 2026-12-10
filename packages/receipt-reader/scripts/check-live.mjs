@@ -14,7 +14,7 @@ const WALLET_TX = {
   '00556636e70d118095fb4a01a6bf038a7db5a49a54add5687963fe22425b25baee': 'P2 S7 (dev fake)',
   '00994a3799cb13466bf6e74c3aece2b6cbe9905558b7cc75f5326aaeaa3f55e916': "P2 via A's fake handoff",
 };
-const source = preprodSource({ contractAddress, blockfrostProjectId: id });
+const source = preprodSource({ contractAddress, blockfrostProjectId: id, log: (l) => console.log(l.replaceAll(id, '***')) });
 const reader = createReader({ source, contractAddress, log: (l) => console.log(l.replaceAll(id, '***')) });
 const q = (o) => ({ network: 'preprod', contractAddress, ...o });
 const NAMES = ['email', 'sms'];
