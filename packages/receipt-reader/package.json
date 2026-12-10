@@ -1,0 +1,13 @@
+{
+  "name": "@vouch/receipt-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Receipt reader types, query validation and a scriptable fake (Engineer B). SHARED.md §3c (DRAFT).",
+  "engines": { "node": ">=22.12" },
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./fake": { "types": "./fake/index.d.ts", "default": "./fake/index.js" }
+  },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
