@@ -11,12 +11,14 @@ Each engineer edits only their own section.
   - `@vouch/wallet`: Vite app plus DEV fake A on :5175, 6 flow tests pass. Browser walk-through reached the prove screen, the chain module loads, and the untrusted-`sso` error screen works.
   - `contracts/`: new `npm run sync:credential` copies the compiled vouch-claim module into the credential package (managed/ is gitignored).
 - **P1 (done 2026-12-10):** GO. Deployed P1 contract used by the wallet's default config: `6b9438404b113615f5a259b8887983e68b5db0d7082f16045765858fc9fbb1ac` (S7b, TEST-ONLY keys pinned). Claim about 71 s, proving about 33 s. Details in P1-T01.md and open questions #16 to #26.
+- **P2 done (2026-12-10).** S4 closed with A's answers: fixtures pass on A's side, issuer shapes final (#31), wallet origin `http://localhost:5173` (#27), packages registered in A's workspace on `a/p2-handover` (#34). Branches: `b/p1-midnight-go-no-go` @ 8b58518 (P1 + SHARED), `b/p2-fixtures-wallet` @ 6baaf9d (P2, built on P1).
 - **Next:**
-  1. P2 S4 with A: hand over the credential package, fixtures and fake reader; get A's fake handoff (#32), the issuer shapes (#31) and workspace registration (#34).
-  2. Pick the wallet origin (#27).
-  3. Still pending from before: commit SHARED.md and tell A; open the PR for `b/p1-midnight-go-no-go`; rotate the Blockfrost key (#19).
-  4. Then P3.
-- **Open:** #27, #29, #31 to #34.
+  1. Open the P1 PR and merge it first (#15, #35).
+  2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
+  3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
+  4. P3: A sends the real issuer public key(s); B redeploys the claim contract with them pinned and builds the real receipt reader (P3 S2).
+  5. Rotate the Blockfrost key (#19).
+- **Open:** #28b, #29, #33, #35.
 
 ## A (friend)
 
