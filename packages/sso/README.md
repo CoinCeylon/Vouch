@@ -6,6 +6,8 @@ Vouch's OpenID Connect provider for operator-registered confidential web applica
 
 Follow the [two-app walkthrough](../../apps/passkey-demo/README.md). Run `npm run sso` from the root to serve just the provider, or `npm run passkey-demo` to start the provider and both demo apps together.
 
+See the [sign-in and wallet handoff walkthrough](fixtures/fake-handoff/README.md) for sequence diagrams and a local fixture that B’s wallet can use.
+
 ## Deploy the provider
 
 1. Create a PostgreSQL database for Vouch. The database role needs access to the Vouch tables and permission to create them on first start. Start with an empty database and enroll new passkeys.

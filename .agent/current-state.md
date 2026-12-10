@@ -11,4 +11,9 @@ Each engineer edits only their own section.
 
 ## A (friend)
 
-_Placeholder: A fills this in (date, stage, what is done, what is next)._
+- **Date:** 2026-12-10
+- **Stage:** Local passkey SSO setup verified. The PostgreSQL-backed provider runs with the TypeScript SDK demo and a second app that speaks standard OIDC.
+- **Toolchain verified:** Node 22.24.0 LTS, npm 12.2.0 workspaces, PostgreSQL 17.11, and Chromium 156 with a virtual authenticator. The application dependency versions are recorded in SHARED.md §2.
+- **Checks passed:** SDK build, passkey enrollment and sign-in, SSO across both apps with distinct pairwise IDs, forced reauthentication, provider logout, and session, credential, and pairwise ID persistence across a provider restart.
+- **Wallet fixture:** The local fake handoff serves the draft request and accepts a single receipt registration. Fixture tests and the documented command-line walkthrough passed. The fixture README explains the current sign-in flow, the fixture, and the planned Preprod integration.
+- **Next:** Have the wallet exercise the fixture. Implement the authenticated handoff, email issuer, and claim gate as the shared interfaces are agreed.

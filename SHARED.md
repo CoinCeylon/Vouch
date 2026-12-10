@@ -38,11 +38,11 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 | Wallet SDK (`@midnight-ntwrk/wallet*`) | TO CONFIRM | |
 | Proof server (docker image tag) | TO CONFIRM | |
 | Midnight browser extension (Lace) | TO CONFIRM | |
-| `oidc-provider` | TO CONFIRM (library named in docs/plan, version not given) | |
-| SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | TO CONFIRM (library named in docs/plan, version not given) | |
-| `openid-client` | TO CONFIRM (library named in docs/plan, version not given) | |
-| PostgreSQL | TO CONFIRM (named in docs/plan, version not given) | |
-| Package manager | TO CONFIRM (A decides) | |
+| `oidc-provider` | 9.16.1 | Root npm lockfile |
+| SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | Server 13.3.3, browser 13.3.0 | Root npm lockfile |
+| `openid-client` | 6.9.1 | Root npm lockfile |
+| PostgreSQL | 17 for the local pilot | Passkey demo setup |
+| Package manager | npm workspaces and root lockfile | Root package manifest |
 
 ---
 
