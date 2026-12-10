@@ -15,7 +15,9 @@
     "lace:build": "vite build lace-deploy --outDir ../managed/lace-build --emptyOutDir",
     "compile:s6b": "compact compile src/issuer-check.compact managed/issuer-check",
     "compile:s7a": "compact compile src/vouch-claim.compact managed/vouch-claim",
-    "s7a-fixture": "node scripts/s7a-fixture.mjs"
+    "s7a-fixture": "node scripts/s7a-fixture.mjs",
+    "sync:credential": "node scripts/sync-credential.mjs",
+    "claim-state": "node scripts/claim-state.mjs"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.22.0",
