@@ -8,6 +8,10 @@ Follow the [two-app walkthrough](../../apps/passkey-demo/README.md). Run `npm ru
 
 See the [sign-in and wallet handoff walkthrough](fixtures/fake-handoff/README.md) for sequence diagrams and a local fixture that B’s wallet can use.
 
+## Build from scratch
+
+Follow the [type-along Vouch SSO tutorial](tutorial/README.md) to build the provider, apps, SDK, and wallet handoff fixture in an empty directory.
+
 ## Deploy the provider
 
 1. Create a PostgreSQL database for Vouch. The database role needs access to the Vouch tables and permission to create them on first start. Start with an empty database and enroll new passkeys.
