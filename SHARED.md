@@ -49,12 +49,12 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 
 ## 3. The three interfaces
 
-All three are **DRAFT**. Conventions for all of them:
+a) and b) are **AGREED** (2026-12-10); c) is **DRAFT**. See §5. Conventions for all of them:
 
 - `Hex32` is a lowercase hex string for 32 bytes (64 characters, no `0x` prefix).
 - Times are integer **unix seconds** (`Uint<64>` inside Compact).
 - `Channel = "email" | "sms"`. Inside Compact it is encoded as `email = 0`, `sms = 1`.
-- `H(...)` is the Compact `persistentHash` over the listed values in the listed order (TO CONFIRM when compiling).
+- `H(...)` is the Compact `persistentHash` over the listed values in the listed order (confirmed by compiling with 0.37.0; each domain tag is `pad(32, "<tag>")`).
 - Every hash starts with an ASCII domain tag padded to 32 bytes, so a value hashed for one purpose can never match a hash made for another purpose.
 
 ### Key derivations (B owns, DRAFT)
@@ -70,7 +70,7 @@ expectedReceipt   = H("vouch:receipt:v1", walletSecret, nonce)   // registered w
 - The roadmap calls for a **fresh secret on every request**. That makes requests unlinkable to each other, but it also means one person can hold many credentials. See the open decision "per-request secret vs one-person-one-vote" in §7.
 - The contract also records a one-time **credential nullifier** to stop replay. Its exact form lives inside the contract (B) and is not part of any interface (TO CONFIRM in B's spec).
 
-### a) SSO to wallet handoff (A defines, B consumes): DRAFT
+### a) SSO to wallet handoff (A defines, B consumes): AGREED
 
 **Channel.** The authenticated SSO browser page redirects the user to the wallet's own origin and puts the token in the URL fragment, so it never reaches a server log:
 
@@ -99,15 +99,18 @@ type HandoffRequest = {
 ```
 POST {ssoOrigin}/v1/handoff/{handoffToken}/receipt
 body: { expectedReceipt: Hex32 }
-204 → bound to the pending interaction
-409 → a receipt is already registered · 410 → expired or used
+204 → bound to the pending interaction (consumes the token)
+400 → malformed body · 404 → unknown token
+409 → this receipt digest is already reserved by another still-live interaction
+410 → token expired, or already used (including a repeat POST after a successful one)
+403 → browser Origin (including preflight) is not the configured wallet origin
 ```
 
-The paths and status codes are TO CONFIRM by A. A owns expiry, consumption and the binding to the pending interaction.
+Paths and status codes agreed with A on 2026-12-10 (open question #13). A owns expiry, consumption and the binding to the pending interaction.
 
 **Origin allowlist rule (wallet, B).** The wallet accepts the `sso` origin from the handoff URL only if it is in a configured allowlist. Otherwise it refuses, makes no request to that origin, and shows an error.
 
-### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): DRAFT
+### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): AGREED
 
 ```ts
 type CredentialV1 = {
@@ -116,23 +119,28 @@ type CredentialV1 = {
   serial: Hex32;            // random per issuance; the nullifier is derived from it
   holderCommitment: Hex32;  // from the wallet, bound to the challenge when it is created
   expiresAt: number;        // unix seconds; must be >= the request deadline (the circuit checks this)
-  issuerPublicKey: { x: string; y: string }; // Jubjub point, field elements in decimal (TO CONFIRM)
+  issuerPublicKey: { x: string; y: string }; // Jubjub point, coordinates as decimal strings
   signature: {              // Jubjub Schnorr
     R: { x: string; y: string };
-    s: string;              // scalar, decimal (TO CONFIRM)
+    s: string;              // scalar, decimal string
   };
 };
 ```
 
 The credential carries no email address, phone number, SSO account, or app identifier.
 
-**Signing message encoding: DRAFT, verify when compiling in Phase 1.**
+**Wire encoding (agreed 2026-12-10, open question #8).** Field elements, scalars and Jubjub point coordinates are decimal strings; 32-byte values are lowercase `Hex32` without `0x`.
+
+**Signing message encoding: agreed 2026-12-10 (open question #20), verified on Preprod in Phase 1.**
 
 ```
-msg = H("vouch:cred:v1", version: Uint<8>, channel: Uint<8>, serial: Bytes<32>,
-        holderCommitment: Bytes<32>, expiresAt: Uint<64>)
-signature = SchnorrJubjub.sign(issuerSecretKey, msg)
+msg       = H("vouch:cred:v1", version: Uint<8>, channel: Uint<8>, serial: Bytes<32>,
+              holderCommitment: Bytes<32>, expiresAt: Uint<64>)          // persistentHash
+msgField  = degradeToTransient(msg)                                      // one Field
+signature = jubjubSchnorrSign(Vector<1, Field>, [msgField], issuerSecretKey)  // compact-runtime
 ```
+
+The issuer and the wallet compute `msg` and `msgField` with the contract's exported pure circuit `credentialMessage(...)`. The circuit checks `jubjubSchnorrVerify<1>([msgField], signature, pinnedIssuerKey)`.
 
 The issuer helper, the wallet and the circuit must produce byte-identical `msg` values. B ships a test vector in the credential fixtures that all three check against.
 
@@ -190,8 +198,8 @@ States: draft → agreed → implemented → integrated.
 | Interface | Status |
 | --- | --- |
 | Key derivations (holderCommitment, expectedReceipt) | draft |
-| a) SSO to wallet handoff | draft |
-| b) Credential format and signing message | draft |
+| a) SSO to wallet handoff | agreed |
+| b) Credential format and signing message | agreed |
 | c) Receipt reader | draft |
 
 ---
