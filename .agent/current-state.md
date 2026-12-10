@@ -21,8 +21,7 @@ Each engineer edits only their own section.
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
   3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
   4. P3: A sends the real issuer public key(s); B redeploys the claim contract with them pinned and builds the real receipt reader (P3 S2).
-  5. Rotate the Blockfrost key (#19).
-- **Open:** #28b, #29, #35; P4 S1 domain claim (ask A).
+- **Open:** #28b, #29, #35; P4 S1 domain claim: needed, waiting on A; must land before the P3 S1 redeploy.
 
 ## A (friend)
 
