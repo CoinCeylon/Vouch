@@ -19,7 +19,7 @@ export interface ChainSource {
   tipHeight(): Promise<number>;
   deployHeight(): Promise<number>;
   receiptsAt(height?: number): Promise<Map<Hex32, bigint> | null>;
-  actionAt(height: number): Promise<{ txId: string; blockHeight: number }>;
+  actionAt(height: number, receipt: Hex32): Promise<{ txId: string; blockHeight: number }>;
 }
 export declare class SourceError extends Error { reason: 'network_error' | 'indexer_error'; }
 export type ReaderOptions = {

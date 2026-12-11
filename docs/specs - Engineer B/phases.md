@@ -86,21 +86,21 @@ Detail: [P2-T01.md](P2-T01.md)
 
 ## P3 Integrate email (Dec 11 to 12)
 
-1. [ ] S1 Real handoff plus real issuer
-2. [ ] S2 Real receipt reader against Preprod
-3. [ ] S3 First end-to-end run with A
+1. [x] S1 Real handoff plus real issuer (2026-12-11: P3 contract `cd5e464f…d7e2` with A's keys, [P3-T01.md](P3-T01.md))
+2. [x] S2 Real receipt reader against Preprod (2026-12-10, [P3-T01.md](P3-T01.md))
+3. [x] S3 First end-to-end run with A (2026-12-11: `verified_email_control: true` on Preprod, [P3-T01.md](P3-T01.md))
 4. [ ] S4 Fix what breaks
 
 ## P4 Use case and hardening (Dec 12 to 13)
 
-1. [ ] S1 Domain claim in the credential
+1. [x] S1 Domain claim in the credential: dropped for the MVP (2026-12-11, #40)
 2. [ ] S2 Per-person tag decision and implementation
-3. [ ] S3 Replay, expiry and wrong-channel tests
-4. [ ] S4 Failure handling and timeouts
+3. [x] S3 Replay, expiry and wrong-channel tests (2026-12-10, [P4-T01.md](P4-T01.md))
+4. [x] S4 Failure handling and timeouts (2026-12-10, [P4-T01.md](P4-T01.md), Preprod run passed)
 
 ## P5 Demo and submit (Dec 13 to 14 noon Sri Lanka time)
 
-1. [ ] S1 Demo script and rehearsal
-2. [ ] S2 Wallet setup notes and a backup screen recording
-3. [ ] S3 README and licence check
+1. [ ] S1 Demo script and rehearsal (draft 2026-12-10 in [P5-T01.md](P5-T01.md); A to confirm, rehearsal to do)
+2. [ ] S2 Wallet setup notes and a backup screen recording (notes done 2026-12-10: `packages/wallet/SETUP.md`; recording to do)
+3. [ ] S3 README and licence check (B's READMEs and licence scan done 2026-12-10, [P5-T01.md](P5-T01.md); root README with A)
 4. [ ] S4 Submit before noon

@@ -24,6 +24,7 @@ import { Contract, ledger } from '../managed/minimal/contract/index.js';
 import { Contract as IssuerContract, ledger as issuerLedger } from '../managed/issuer-check/contract/index.js';
 import { Contract as ClaimContract, ledger as claimLedger, pureCircuits as claimPure } from '../managed/vouch-claim/contract/index.js';
 import fixture7 from '../test-vectors/s7a-credential.json'; // S7a THROWAWAY TEST-ONLY fixture.
+import p3 from '../../packages/credential/deployments/preprod-p3.json'; // P3: A's real issuer PUBLIC keys (no secrets).
 import vector from '../test-vectors/s6a-schnorr.json'; // S6a THROWAWAY TEST-ONLY vector; only the public key, message and signature are used.
 
 const NETWORK_ID = 'preprod'; // Preprod only. The page refuses any other network.
@@ -321,6 +322,32 @@ async function deployClaim() {
   localStorage.setItem('vouchP1ClaimAddress', pub.contractAddress);
 }
 
+// --- P3 S1: vouch-claim with A's REAL issuer public keys pinned ------------------------------------------------------
+// No claim is made from this page: the test fixture is signed by the TEST keys and would fail 'bad signature' here.
+async function deployP3() {
+  const pk = (c) => constructJubjubPoint(BigInt(p3.issuerPublicKeys[c].x), BigInt(p3.issuerPublicKeys[c].y));
+  const [pkEmail, pkSms] = [pk('email'), pk('sms')];
+  log("\nP3: deploying vouch-claim with A's REAL issuer public keys (email + sms) pinned... approve in Lace when asked.");
+  marks = {};
+  const t0 = Date.now();
+  const deployed = await deployContract(claimProviders, {
+    compiledContract: claimCompiled,
+    privateStateId: 'vouchP3ClaimState',
+    initialPrivateState: { walletSecret: crypto.getRandomValues(new Uint8Array(32)) }, // random, never used: wallets bring their own
+    args: [pkEmail, pkSms],
+  });
+  const pub = deployed.deployTxData.public;
+  printTimings('P3 DEPLOYED vouch-claim with real keys (Preprod)', t0, Date.now(), pub);
+  $('addressP3').value = pub.contractAddress;
+  // Read the keys back from the chain and compare with the file.
+  const read = await claimProviders.publicDataProvider.queryContractState(pub.contractAddress);
+  const l = claimLedger(ContractState.deserialize(read.contractState.serialize()).data);
+  const same = (a, b) => jubjubPointX(a) === jubjubPointX(b) && jubjubPointY(a) === jubjubPointY(b);
+  log(`  pinned keys on chain match A's public keys: email ${same(l.issuerPkEmail, pkEmail) ? 'YES' : 'NO'}, sms ${same(l.issuerPkSms, pkSms) ? 'YES' : 'NO'}`);
+  log(`  receipts ${l.receipts.size()}, nullifiers ${l.nullifiers.size()} (both should be 0)`);
+  log('  NEXT: copy the address into packages/credential/deployments/preprod-p3.json ("contractAddress").');
+}
+
 let claimCalls = 0;
 const claimTxIds = []; // txIds of accepted claims in this tab, for the privacy check
 
@@ -395,9 +422,9 @@ async function claim7(kind) {
 for (const [id, fn] of [['connect', connect], ['deploy', deploy], ['call', call], ['s5', s5Check],
   ['deploy6', deployIssuer], ['valid6', () => callIssuer(false)], ['tampered6', () => callIssuer(true)],
   ['deploy7', deployClaim], ['valid7', () => claim7('valid')], ['wrongch7', () => claim7('wrongChannel')], ['expired7', () => claim7('expired')],
-  ['replay7', () => claim7('replay')], ['privacy7', privacy7]]) {
+  ['replay7', () => claim7('replay')], ['privacy7', privacy7], ['deployP3', deployP3]]) {
   $(id).addEventListener('click', async () => {
-    const buttons = ['connect', 'deploy', 'call', 's5', 'deploy6', 'valid6', 'tampered6', 'deploy7', 'valid7', 'wrongch7', 'expired7', 'replay7', 'privacy7'].map($);
+    const buttons = ['connect', 'deploy', 'call', 's5', 'deploy6', 'valid6', 'tampered6', 'deploy7', 'valid7', 'wrongch7', 'expired7', 'replay7', 'privacy7', 'deployP3'].map($);
     buttons.forEach((b) => { b.disabled = true; });
     try { await fn(); } catch (e) {
       log(`\nERROR (${id}): ${e?.name ?? 'Error'}: ${e?.message ?? e}`);
@@ -405,7 +432,7 @@ for (const [id, fn] of [['connect', connect], ['deploy', deploy], ['call', call]
       console.error(e);
     } finally {
       $('connect').disabled = false;
-      ['deploy', 'call', 's5', 'deploy6', 'valid6', 'tampered6', 'deploy7', 'valid7', 'wrongch7', 'expired7', 'replay7', 'privacy7'].forEach((b) => { $(b).disabled = !providers; }); // only after a successful connect
+      ['deploy', 'call', 's5', 'deploy6', 'valid6', 'tampered6', 'deploy7', 'valid7', 'wrongch7', 'expired7', 'replay7', 'privacy7', 'deployP3'].forEach((b) => { $(b).disabled = !providers; }); // only after a successful connect
     }
   });
 }

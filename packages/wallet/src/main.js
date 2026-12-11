@@ -3,8 +3,8 @@
 import './polyfill.js';
 import { config } from './config.js';
 import {
-  WalletError, assertTimeToClaim, checkCredential, fetchHandoff, newRequestSecrets, parseHandoffFragment,
-  registerReceipt, requestCode, secondsLeft, verifyCode,
+  MIN_SECONDS_TO_CLAIM, RETRYABLE, WalletError, assertTimeToClaim, checkCredential, fetchHandoff, newRequestSecrets,
+  parseHandoffFragment, registerReceipt, requestCode, secondsLeft, verifyCode,
 } from './flow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,10 +33,18 @@ function tick() {
   const left = secondsLeft(req.handoff);
   $('countdown').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'expired';
   if (left <= 0 && $('s-done').hidden && $('s-working').hidden) fail(new WalletError('expired'));
+  const before = !$('s-request').hidden || !$('s-code').hidden || !$('s-prove').hidden;
+  $('warn').hidden = !(before && left > 0 && left < MIN_SECONDS_TO_CLAIM + 45);
+  $('warn').textContent = left < MIN_SECONDS_TO_CLAIM ? 'Not enough time left to make the proof. Go back to the site and start again.'
+    : 'Less than 2 minutes left. Make the proof now: it takes about 70 seconds.';
 }
 
 async function start() {
   $('testkeys').hidden = !config.usingTestKeys;
+  if (!/^[0-9a-f]{64}$/.test(config.contractAddress ?? '')) {
+    fail(new WalletError('bad_config', `no contract address for profile ${config.profile}`));
+    return;
+  }
   if (!location.hash) { status('Open this wallet from a site that uses Vouch.'); return; }
   try {
     const link = parseHandoffFragment(location.hash, config.ssoAllowlist);
@@ -76,14 +84,23 @@ async function verify() {
   }
 }
 
+function showDone(text) {
+  $('bf').value = '';
+  forget(); clearInterval(timer);
+  $('done-detail').textContent = text;
+  status('Step 3 of 3: done.');
+  show('s-done');
+}
+
 async function prove() {
   const bf = $('bf').value.trim();
   const working = (t, d = '') => { $('work-title').textContent = t; $('work-detail').textContent = d; show('s-working'); };
+  let chain, ctx;
   try {
     assertTimeToClaim(req.handoff);
     working('Connecting to Lace…', 'Approve the connection in Lace if asked.');
-    const chain = await import('./chain.js'); // loaded late: the Midnight.js bundle is large
-    const ctx = await chain.connectLace(bf);
+    chain = await import('./chain.js'); // loaded late: the Midnight.js bundle is large
+    ctx = await chain.connectLace(bf);
     if (!req.receiptRegistered) {
       assertTimeToClaim(req.handoff);
       working('Registering this request with the site…');
@@ -95,15 +112,20 @@ async function prove() {
     const out = await chain.submitClaim(ctx, {
       contractAddress: config.contractAddress, credential: req.credential, walletSecret: req.secrets.walletSecret, handoff: req.handoff,
     }, (phase) => { if (phase === 'proving') working('Making the proof and submitting…', 'Approve the transaction in Lace when it asks.'); });
-    $('bf').value = '';
-    forget(); clearInterval(timer);
-    $('done-detail').textContent = `Transaction ${out.txId ?? '(id not reported)'}${out.blockHeight ? `, block ${out.blockHeight}` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s.`;
-    status('Step 3 of 3: done.');
-    show('s-done');
+    showDone(`Transaction ${out.txId ?? '(id not reported)'}${out.blockHeight ? `, block ${out.blockHeight}` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
   } catch (e) {
+    // #33: the claim can land even though the wallet saw an error. Check the chain before reporting a failure.
+    if (ctx && req.receiptRegistered && ['claim_failed', 'already_used', 'network'].includes(e?.code)) {
+      try {
+        working('Checking whether the proof reached the chain…');
+        if (await chain.findReceipt(ctx, { contractAddress: config.contractAddress, expectedReceipt: req.secrets.expectedReceipt, channel: req.handoff.channel })) {
+          showDone('Your proof is on chain (found after the wallet reported an error).');
+          return;
+        }
+      } catch (checkError) { console.warn('[vouch-wallet] receipt check failed', checkError); }
+    }
     // Lace/network problems can be retried while time remains; the receipt stays registered and is reused.
-    const retryable = ['lace_missing', 'lace_network', 'no_dust', 'network', 'claim_failed'].includes(e?.code);
-    fail(e, retryable && secondsLeft(req.handoff) > 0 ? { retry: () => show('s-prove') } : undefined);
+    fail(e, RETRYABLE.has(e?.code) && secondsLeft(req.handoff) > 0 ? { retry: () => show('s-prove') } : undefined);
   }
 }
 

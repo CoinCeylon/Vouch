@@ -39,8 +39,15 @@ On the wire it stays `{ R: {x, y}, s }` as SHARED.md says. Compact and compact-r
 
 - `verifyCredential(cred, pinnedPublicKey)`: off-chain pre-check. Always pass the contract's **pinned** key, never `cred.issuerPublicKey`.
 - `credentialMessage`, `holderCommitmentOf`, `receiptOf`, `nullifierOf`, `toClaimArgs`.
+- `decodeClaimState(bytes)`: reads the contract's public `receipts` and `nullifiers` from serialized state. Use this, not a second copy of compact-runtime: two copies break the generated `ledger()` (`expected instance of ChargedState`).
 - `encodeCredential`, `decodeCredential` and `validateCredential`: strict. They reject unknown versions and fields, uppercase or `0x` hex, non-integer times, and points that are not on the Jubjub curve.
 
 ## Keeping the generated circuit in sync
 
 After any change to `contracts/src/vouch-claim.compact`: `cd contracts && npm run compile:s7a && npm run sync:credential`, then `npm test` here. The vector test fails if the message encoding changed.
+
+## Tests
+
+`npm test` (about 2 s, no network): 18 tests. `test/credential.test.js` covers the codec, signing, the vector and #30. `test/claim-circuit.test.js` runs the compiled claim circuit locally and checks every contract rule: replay, expiry, deadline, wrong channel, tampering, wrong issuer, wrong wallet and privacy (P4 S3).
+
+Licence: Apache 2.0, like the rest of the repo.

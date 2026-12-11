@@ -5,8 +5,8 @@
 //   deployHeight(): Promise<number>                                block height of the contract deploy
 //   receiptsAt(height?: number): Promise<Map<Hex32, bigint> | null> the contract's public `receipts` map at a block
 //                                                                    (latest if height is undefined); null = no contract
-//   actionAt(height: number): Promise<{ txId: string, blockHeight: number }>
-//                                                                    the contract's last transaction at or before height
+//   actionAt(height: number, receipt: Hex32): Promise<{ txId: string, blockHeight: number }>
+//                                                                    the transaction in block `height` that published receipt
 // }
 //
 // Decision (only `finalized` releases a claim):
@@ -54,7 +54,7 @@ export function createReader({ source, network = 'preprod', contractAddress, min
     let rec = found.get(receipt);
     if (!rec) {
       const height = await firstHeightWith(source, receipt, await source.deployHeight(), Math.max(tip, await source.tipHeight()));
-      const action = await source.actionAt(height);
+      const action = await source.actionAt(height, receipt);
       if (action.blockHeight !== height) throw new SourceError('indexer_error', `action block ${action.blockHeight} != first block ${height}`);
       rec = { channel, txId: action.txId, blockHeight: height };
       found.set(receipt, rec);

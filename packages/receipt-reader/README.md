@@ -22,10 +22,13 @@ if (releasesClaim(r)) { /* r.txId, r.blockHeight */ }
 
 How it decides:
 1. It reads the contract's public `receipts` map at the latest indexed block. If the receipt is absent, or present with another channel, the result is `pending`.
-2. If it's present with the right channel, it binary-searches the first block that has it and reads that block's contract transaction (txId correlated like Midnight.js does). The result is `finalized` with that txId and block.
-3. A found receipt is cached. Any indexer or network failure, or a timeout, is `unavailable`, never `finalized`.
+2. If it's present with the right channel, it binary-searches the first block that has it and reads that block's transactions. If the contract has more than one there, it picks the one whose state holds the receipt (#37). The result is `finalized` with that txId and block.
+3. The indexer only shows finalized blocks (#36), so a receipt it returns is final. `minConfirmations` adds extra depth if wanted.
+4. A found receipt is cached. Any indexer or network failure, or a timeout, is `unavailable`, never `finalized`.
 
-Live check against Preprod (read-only): `read -s BLOCKFROST_PROJECT_ID && export BLOCKFROST_PROJECT_ID && npm run check-live`.
+Live check against Preprod (read-only): `read -s BLOCKFROST_PROJECT_ID && export BLOCKFROST_PROJECT_ID && npm run check-live`. Expect `ALL OK`.
+
+Tests: `npm test` (no network), 17 tests: fake, reader logic and the Preprod source against a mocked indexer.
 
 ## Fake for A's claim-gate tests (`fake/`)
 
@@ -45,3 +48,5 @@ if (releasesClaim(r)) { /* only an exact finalized result passes */ }
 - A wrong `network` gives `unavailable/wrong_network`. A wrong `contractAddress` gives `unavailable/contract_not_found`.
 - A malformed query throws `ReceiptQueryError`.
 - `reader.calls` records every query.
+
+Licence: Apache 2.0, like the rest of the repo.

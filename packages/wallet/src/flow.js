@@ -31,6 +31,10 @@ export const MESSAGES = {
   no_dust: 'Your Lace wallet has no DUST to pay the fee.',
   claim_rejected: 'The proof was rejected.',
   claim_failed: 'The proof could not be submitted.',
+  bad_config: 'The wallet is not set up: the contract address is missing. Ask the team.',
+  lace_rejected: 'You declined in Lace. Try again and approve the request in Lace.',
+  claim_deadline: 'The request expired before the proof reached the chain. Go back to the site and start again.',
+  already_used: 'This verification was already used, and its proof is not on chain for this request. Go back to the site and start again.',
 };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -46,8 +50,11 @@ export function parseHandoffFragment(hash, allowlist) {
   return { token, ssoOrigin: o };
 }
 
-async function call(fetchFn, url, init) {
-  try { return await fetchFn(url, init); } catch (e) { throw new WalletError('network', String(e?.message ?? e)); }
+export const REQUEST_TIMEOUT_MS = 15_000;
+async function call(fetchFn, url, init = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  try { return await fetchFn(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }); } catch (e) {
+    throw new WalletError('network', e?.name === 'TimeoutError' ? `no answer within ${timeoutMs / 1000} s` : String(e?.message ?? e));
+  }
 }
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -73,9 +80,9 @@ export function newRequestSecrets(handoff, random = (n) => globalThis.crypto.get
 
 // 4. OTP with the issuer. Shapes follow A's issuer (packages/issuer/src/index.js on a/contact-verification, 4f34c30;
 // open question #31): create {channel, destination, holderCommitment} -> 201 {id, expiresAt} | 400 | 429 | 503.
-export async function requestCode(issuerOrigin, channel, destination, holderCommitment, { fetch: f = fetch } = {}) {
+export async function requestCode(issuerOrigin, channel, destination, holderCommitment, { fetch: f = fetch, timeoutMs } = {}) {
   if (channel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination ?? '')) throw new WalletError('bad_destination');
-  const res = await call(f, `${issuerOrigin}/v1/challenges`, json({ channel, destination, holderCommitment }));
+  const res = await call(f, `${issuerOrigin}/v1/challenges`, json({ channel, destination, holderCommitment }), timeoutMs);
   if (res.status === 400) throw new WalletError('bad_destination');
   if (res.status === 429) throw new WalletError('rate_limited');
   if (res.status !== 201) throw new WalletError('issuer_error', `status ${res.status}`);
@@ -124,3 +131,16 @@ export async function registerReceipt({ token, ssoOrigin }, expectedReceipt, { f
   if (res.status === 404) throw new WalletError('handoff_unknown');
   throw new WalletError('receipt_rejected', `status ${res.status}`);
 }
+
+// P4 S4: turn a claim/Lace error into a wallet error code. Pure, so it is unit-tested.
+export const RETRYABLE = new Set(['lace_missing', 'lace_network', 'no_dust', 'network', 'claim_failed', 'lace_rejected']);
+export function classifyClaimError(e) {
+  const msg = String(e?.message ?? e);
+  const assertMsg = msg.match(/failed assert: ([\w ]+)/)?.[1]?.trim();
+  if (assertMsg === 'deadline passed') return new WalletError('claim_deadline', assertMsg);
+  if (assertMsg === 'credential already used') return new WalletError('already_used', assertMsg);
+  if (assertMsg) return new WalletError('claim_rejected', assertMsg);
+  if (/reject|denied|declin|cancel/i.test(msg)) return new WalletError('lace_rejected', msg);
+  return new WalletError('claim_failed', msg);
+}
+

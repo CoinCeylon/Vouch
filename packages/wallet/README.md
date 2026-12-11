@@ -26,6 +26,21 @@ open http://localhost:5175/dev/start      # starts a fresh handoff; the OTP code
 - The prove step needs your Blockfrost Midnight Preprod project id. Type it into the page; it stays in memory and is never stored.
 - It also needs Lace on Preprod with DUST, and the proof server on `localhost:6300`.
 
+Setup for a new user (Lace, DUST, proof server, Blockfrost): [SETUP.md](SETUP.md).
+
+## Errors and retries (P4 S4)
+
+- Every request to SSO or the issuer times out after 15 s and reports `network`.
+- Lace and network problems (`lace_missing`, `lace_network`, `no_dust`, `lace_rejected`, `network`, `claim_failed`) offer **Try again** while time remains. The registered receipt is reused.
+- Contract rejections are final: `claim_deadline` (deadline passed), `already_used`, `claim_rejected` (other asserts).
+- After `claim_failed`, `already_used` or `network`, the wallet checks the chain for this request's receipt (#33). If it is there, it shows Done.
+- A warning shows when under 2 minutes are left before proving.
+
+## Profiles
+
+- `dev` (default): B's fake A and the P1 S7b contract with the TEST-ONLY keys.
+- `p3`: `VITE_PROFILE=p3 VOUCH_FAKE_A=0 npm run dev`. A's SSO (`http://localhost:3000`) and issuer (`http://issuer.localhost:3004`), the P3 contract and A's real public keys from `@vouch/credential/deployments/preprod-p3.json`.
+
 ## Config (`.env.local`, nothing secret)
 
 | Variable | Default |
@@ -41,3 +56,5 @@ open http://localhost:5175/dev/start      # starts a fresh handoff; the OTP code
 - `src/chain.js`: Lace connection and the `claim` call. Uses a per-request private-state id, removed afterwards.
 - `src/main.js` and `index.html`: screens (request, code, prove, working, done, error) with a countdown.
 - `dev/fake-a.mjs`: **DEV ONLY** stand-in for A's handoff (§3a, incl. 403/404/409/410) and issuer. It is not A's fixture.
+
+Tests: `npm test`, 9 tests (flow against the DEV fake A, error mapping, timeouts). Licence: Apache 2.0, like the rest of the repo.
