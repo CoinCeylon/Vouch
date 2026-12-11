@@ -19,7 +19,9 @@ Each engineer edits only their own section.
 - **P5 S1 draft and S3 (B part) done (2026-12-10):** demo script draft with pre-flight, talk track and fallbacks; B READMEs updated; licence scan (#39 GPL via a Midnight dependency, low). See P5-T01.md.
 - **P3 S1 in progress (2026-12-11):** A delivered (real signer, public keys, real handoff, `a/p2-handover` @ 54515e5). Domain claim dropped (#40). Built: P3 deployment file with A's public keys, Lace-page real-key deploy, wallet `VITE_PROFILE=p3`. P3 contract deployed `cd5e464f…d7e2` (block 3796256), keys verified on chain. Next: run A's SSO and issuer on B's laptop (#42) and do P3 S3. A created `dev`; PRs go there.
 - **P3 S3 PASSED (2026-12-11): MVP works end to end on Preprod.** Demo app → passkey → wallet → A's issuer → proof on the P3 contract → reader → `verified_email_control: true`. First run denied because Check came after the deadline (#43).
-- **Next:**
+- **Merged into `dev` (2026-12-11):** PR #1 `a/p2-handover`, PR #2 `b/p3-real-keys`, PR #3 `b/dev-cleanup` (per-package lockfiles removed; root `npm ci` works, one compact-runtime copy; credential 19, receipt-reader 17, wallet 9, A's fake-handoff 4 pass). `dev` = everything from A and B. `a/sso-tutorial` not merged yet (A's call). `main` unchanged.
+- **Next (in order):** 1) rerun the end-to-end flow from a single `dev` checkout; 2) `dev` → `main` and tag `submission`; 3) #43 (A: claim check after deadline); 4) P5: rehearse script, backup recording, root README, submit before noon Dec 14 (Sri Lanka time).
+- **Old next list (superseded):**
   1. Open the P1 PR and merge it first (#15, #35).
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
   3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
