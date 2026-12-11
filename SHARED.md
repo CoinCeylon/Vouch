@@ -39,11 +39,11 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 | Preprod endpoints (node RPC, indexer) | Blockfrost-hosted, needs a Blockfrost "Midnight Preprod" project id (secret, never commit) | docs.midnight.network guides/networks-and-environments: Midnight-hosted Preprod endpoints retired 2026-11-18 |
 | Proof server (docker image tag) | `midnightntwrk/proof-server:9.0.2` | Running on B's machine, `/version` returns 9.0.2; Midnight support matrix |
 | Midnight browser extension (Lace) | 2.5.2 | B's Chrome, `chrome://extensions`, 2026-12-09 |
-| `oidc-provider` | TO CONFIRM (library named in docs/plan, version not given) | |
-| SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | TO CONFIRM (library named in docs/plan, version not given) | |
-| `openid-client` | TO CONFIRM (library named in docs/plan, version not given) | |
-| PostgreSQL | TO CONFIRM (named in docs/plan, version not given) | |
-| Package manager | TO CONFIRM (A decides) | |
+| `oidc-provider` | 9.16.1 | Root npm lockfile |
+| SimpleWebAuthn (`@simplewebauthn/server`, `/browser`) | Server 13.3.3, browser 13.3.0 | Root npm lockfile |
+| `openid-client` | 6.9.1 | Root npm lockfile |
+| PostgreSQL | 17 for the local pilot | Passkey demo setup |
+| Package manager | npm workspaces and root lockfile | Root package manifest |
 
 ---
 
