@@ -2,6 +2,15 @@
 
 The SDK and direct OIDC apps each support passkey sign-in and one optional contact claim per login. Email and SMS codes go to a separate loopback inbox. The wallet, credential signer, proof submission, and receipt reader are local fixtures. The demo sends no email, texts no phone numbers, and makes no Midnight requests.
 
+## P3 S1 with B's wallet
+
+1. Create separate PostgreSQL 17 databases for SSO and issuer using the commands below. At the root run `npm ci` and `npm run configure-passkey-demo -- /absolute/path/to/vouch-local.json` once, or reuse an existing local configuration.
+2. In the SSO terminal, export `VOUCH_CONFIG=/absolute/path/to/vouch-local.json` and `DATABASE_URL=postgresql://postgres:vouch-local@127.0.0.1:55473/vouch`. Run `npm run p3:sso`. For Preprod claim release, first export `VOUCH_CONTRACT_ADDRESS` with B's newly deployed address and `BLOCKFROST_PROJECT_ID` with a Midnight Preprod project ID. With neither set, the handoff works and the claim gate reports that the receipt reader is unavailable.
+3. In the issuer terminal, export `ISSUER_DATABASE_URL=postgresql://postgres:vouch-local@127.0.0.1:55473/vouch_issuer` and load both `VOUCH_ISSUER_SK_EMAIL` and `VOUCH_ISSUER_SK_SMS` from your private environment as decimal scalars. Run `npm run p3:issuer`. The issuer is `http://issuer.localhost:3004`. After the wallet requests a code, read the challenge ID from the response to `POST /v1/challenges` in the browser's Network panel and open `http://inbox.localhost:3005/message/<challenge-id>`.
+4. Run B's wallet at `http://localhost:5173` with `VOUCH_FAKE_A=0`. Include `http://localhost:3000` in `VITE_SSO_ALLOWLIST` and set `VITE_ISSUER_ORIGIN=http://issuer.localhost:3004`. Open `http://127.0.0.1:3001`, choose **Verify email**, sign in with a passkey, approve consent, then choose **Open wallet**. The SSO command already starts the relying app. After the on-chain receipt is indexed, return to the SSO tab and choose **Check verification**.
+
+The P3 launchers use real Jubjub signing and a local delivery inbox. The launch commands in the next section start the separate fixture-only pilot.
+
 ## Start the demo
 
 Use Node.js 22 LTS, Chromium with a passkey authenticator, and two PostgreSQL databases. For a disposable local setup:

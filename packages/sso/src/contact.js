@@ -20,8 +20,10 @@ function channelFor(scope = '') {
 export function createContactVerification({ pool, origin, walletOrigin, contractAddress, receiptReader }) {
   const wallet = new URL(walletOrigin);
   const local = new URL(origin).protocol === 'http:';
+  const localWallet = local && wallet.protocol === 'http:' &&
+    (wallet.hostname === 'localhost' || wallet.hostname.endsWith('.localhost'));
   if (wallet.href !== wallet.origin + '/' || wallet.origin === origin ||
-      (wallet.protocol !== 'https:' && !(local && wallet.protocol === 'http:' && wallet.hostname.endsWith('.localhost'))) ||
+      (wallet.protocol !== 'https:' && !localWallet) ||
       !contractAddress || typeof receiptReader?.check !== 'function') {
     throw new Error('Contact verification needs a distinct wallet origin, pinned contract, and receipt reader');
   }

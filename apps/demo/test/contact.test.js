@@ -79,7 +79,7 @@ test('SSO reserves receipts across requests and rejects expired handoffs', {
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const walletOrigin = 'http://wallet.localhost:3003';
+  const walletOrigin = 'http://localhost:5173';
   const app = express();
   const receipt = randomBytes(32).toString('hex');
   const reader = { async check() { return { status: 'pending' }; } };
@@ -103,6 +103,13 @@ test('SSO reserves receipts across requests and rejects expired handoffs', {
     method: 'POST', headers: { Origin: walletOrigin, 'Content-Type': 'application/json' },
     body: JSON.stringify({ expectedReceipt }),
   });
+  const get = (url, origin) => fetch(url, { headers: { Origin: origin } });
+  const initial = await get(first, walletOrigin);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.headers.get('Access-Control-Allow-Origin'), walletOrigin);
+  assert.deepEqual(await (await get(first, walletOrigin)).json(), await initial.json());
+  assert.equal((await get(first, 'http://localhost:5174')).status, 403);
+  assert.equal((await get(expired, walletOrigin)).status, 410);
   assert.equal((await post(expired, receipt)).status, 410);
   assert.equal((await post(first, 'bad')).status, 400);
   const registered = await Promise.all([post(first, receipt), post(first, receipt)]);
