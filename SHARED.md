@@ -49,7 +49,7 @@ against each other ([Midnight compatibility guide](https://docs.midnight.network
 
 ## 3. The three interfaces
 
-a) and b) are **AGREED** (2026-12-10); c) is **DRAFT**. See §5. Conventions for all of them:
+See §5 for the interface status. Conventions for all of them:
 
 - `Hex32` is a lowercase hex string for 32 bytes (64 characters, no `0x` prefix).
 - Times are integer **unix seconds** (`Uint<64>` inside Compact).
@@ -110,7 +110,7 @@ Paths and status codes agreed with A on 2026-12-10 (open question #13). A owns e
 
 **Origin allowlist rule (wallet, B).** The wallet accepts the `sso` origin from the handoff URL only if it is in a configured allowlist. Otherwise it refuses, makes no request to that origin, and shows an error.
 
-### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): AGREED
+### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): IMPLEMENTED
 
 ```ts
 type CredentialV1 = {
@@ -148,7 +148,22 @@ The issuer helper, the wallet and the circuit must produce byte-identical `msg` 
 
 **Circuit checks (B):** the signature is valid under the pinned key for `channel`; `channel` equals the requested channel; `holderCommitment == H("vouch:holder:v1", walletSecret)`; `expiresAt >= deadline`; the nullifier has not been seen before. Only then does it publish `expectedReceipt` with the channel.
 
-**Issuer side (A).** `POST /v1/challenges` takes the destination and `holderCommitment`. `POST /v1/challenges/{id}/verify` checks the code, atomically consumes the challenge, and only then calls B's `signCredential({ channel, holderCommitment, expiresAt }, issuerKey)`, which returns a `CredentialV1`. Codes last 5 minutes with 5 attempts (from docs/plan).
+**Issuer HTTP (A, open question #31).** Codes last five minutes and allow five verification attempts. The issuer checks and consumes the challenge atomically before calling B's `signCredential({ channel, holderCommitment, expiresAt }, issuerKey)`.
+
+```
+POST {issuerOrigin}/v1/challenges
+body: { channel: "email" | "sms", destination: string, holderCommitment: Hex32 }
+201 → { id: string, expiresAt: number } (OTP expiry in unix seconds)
+400 → invalid input · 429 → rate limited · 503 → delivery or service unavailable
+
+POST {issuerOrigin}/v1/challenges/{id}/verify
+body: { code: string } (six decimal digits)
+200 → CredentialV1 as the response body
+400 → invalid code or challenge unknown, expired, used, or out of attempts
+503 → service unavailable
+```
+
+The issuer accepts the configured wallet Origin for browser requests and preflights, and returns 403 for foreign Origins. Requests without an Origin header are accepted when the Host matches the issuer. The key and commitment used for signing are bound to the channel and holder commitment in the stored challenge. The credential has its own expiry, separate from the OTP expiry.
 
 ### c) SSO to Midnight receipt reader (B defines, A calls server-side): DRAFT
 
@@ -199,7 +214,7 @@ States: draft → agreed → implemented → integrated.
 | --- | --- |
 | Key derivations (holderCommitment, expectedReceipt) | draft |
 | a) SSO to wallet handoff | agreed |
-| b) Credential format and signing message | agreed |
+| b) Credential format and signing message | implemented; issuer HTTP documentation pending B review |
 | c) Receipt reader | draft |
 
 ---
