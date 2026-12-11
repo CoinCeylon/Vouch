@@ -42,6 +42,7 @@ export default defineConfig({
         path.join(managed, 'issuer-check', 'contract'),
         path.join(managed, 'vouch-claim', 'contract'),
         path.join(contractsDir, 'test-vectors'),
+        path.join(contractsDir, '..', 'packages', 'credential', 'deployments'), // P3 public keys only
       ],
     },
   },
