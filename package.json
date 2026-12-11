@@ -6,7 +6,10 @@
     "apps/passkey-demo",
     "packages/sdk",
     "packages/issuer",
-    "apps/demo"
+    "apps/demo",
+    "packages/credential",
+    "packages/receipt-reader",
+    "packages/wallet"
   ],
   "scripts": {
     "passkey-demo": "npm run build && npm start --workspace @vouch/passkey-demo",
@@ -17,6 +20,8 @@
     "test:fake-handoff": "node --test packages/sso/fixtures/fake-handoff/handoff.test.js",
     "contact-demo": "npm run build && npm start --workspace @vouch/contact-demo",
     "test:contact": "node --test apps/demo/test/*.test.js",
-    "test:contact:browser": "npm run build && node apps/demo/test/browser.mjs"
+    "test:contact:browser": "npm run build && node apps/demo/test/browser.mjs",
+    "p3:sso": "npm run build && node apps/demo/src/p3-sso.js",
+    "p3:issuer": "node apps/demo/src/p3-issuer.js"
   }
 }
