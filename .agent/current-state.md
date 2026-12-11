@@ -18,12 +18,13 @@ Each engineer edits only their own section.
 - **P5 S2 notes done:** `packages/wallet/SETUP.md` (Lace, faucet, DUST, proof server, Blockfrost id, error table). Screen recording to do.
 - **P5 S1 draft and S3 (B part) done (2026-12-10):** demo script draft with pre-flight, talk track and fallbacks; B READMEs updated; licence scan (#39 GPL via a Midnight dependency, low). See P5-T01.md.
 - **P3 S1 in progress (2026-12-11):** A delivered (real signer, public keys, real handoff, `a/p2-handover` @ 54515e5). Domain claim dropped (#40). Built: P3 deployment file with A's public keys, Lace-page real-key deploy, wallet `VITE_PROFILE=p3`. P3 contract deployed `cd5e464f…d7e2` (block 3796256), keys verified on chain. Next: run A's SSO and issuer on B's laptop (#42) and do P3 S3. A created `dev`; PRs go there.
+- **P3 S3 PASSED (2026-12-11): MVP works end to end on Preprod.** Demo app → passkey → wallet → A's issuer → proof on the P3 contract → reader → `verified_email_control: true`. First run denied because Check came after the deadline (#43).
 - **Next:**
   1. Open the P1 PR and merge it first (#15, #35).
   2. When A pushes `a/p2-handover`, review A's SHARED §3b edit (d2c53ae) and the workspace changes.
   3. After A's root lockfile is on `main`, delete the per-package lockfiles in credential and wallet.
   4. P3: A sends the real issuer public key(s); B redeploys the claim contract with them pinned and builds the real receipt reader (P3 S2).
-- **Open:** #28b, #29, #35, #39.
+- **Open:** #28b, #29, #35, #39, #43.
 
 ## A (friend)
 

@@ -88,7 +88,7 @@ Detail: [P2-T01.md](P2-T01.md)
 
 1. [x] S1 Real handoff plus real issuer (2026-12-11: P3 contract `cd5e464f…d7e2` with A's keys, [P3-T01.md](P3-T01.md))
 2. [x] S2 Real receipt reader against Preprod (2026-12-10, [P3-T01.md](P3-T01.md))
-3. [ ] S3 First end-to-end run with A
+3. [x] S3 First end-to-end run with A (2026-12-11: `verified_email_control: true` on Preprod, [P3-T01.md](P3-T01.md))
 4. [ ] S4 Fix what breaks
 
 ## P4 Use case and hardening (Dec 12 to 13)
