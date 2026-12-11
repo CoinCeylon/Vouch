@@ -1,0 +1,19 @@
+// P1-S6b: pinned issuer key + Jubjub Schnorr signature check. Preprod learning contract, not the final Vouch circuit.
+// API checked against docs.midnight.network/compact/standard-library/exports (jubjubSchnorrVerify) and compiled with 0.37.0.
+
+pragma language_version >= 0.29;                 // Use Compact language 0.29 or newer (what compiler 0.37.0 speaks).
+
+import CompactStandardLibrary;                    // Brings in JubjubPoint, JubjubSchnorrSignature and jubjubSchnorrVerify.
+
+export ledger issuerPk: JubjubPoint;              // Public on-chain field: the issuer's public key, pinned once at deploy.
+
+constructor(pk: JubjubPoint) {                    // Runs once, when the contract is deployed; pk is the issuer key to pin.
+  issuerPk = disclose(pk);                        // Store the key on chain; disclose() says "yes, making this public is intended".
+}                                                 // No circuit can change issuerPk afterwards, so the key cannot be swapped.
+
+export circuit checkSignature(                    // A circuit anyone can call; it proves "this message was signed by the pinned issuer".
+  msg: Vector<2, Field>,                          // The signed message: 2 field elements (same shape as the S6a test vector). Stays private.
+  sig: JubjubSchnorrSignature                     // The signature (announcement point + response). Stays private.
+): [] {                                           // Returns nothing; success means the proof was accepted.
+  assert(jubjubSchnorrVerify<2>(msg, sig, issuerPk), "bad signature"); // Check against the PINNED key only, never a key from the caller; fail the call if invalid.
+}                                                 // End of the circuit.

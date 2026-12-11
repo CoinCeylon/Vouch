@@ -1,0 +1,27 @@
+{
+  "name": "vouch",
+  "private": true,
+  "workspaces": [
+    "packages/sso",
+    "apps/passkey-demo",
+    "packages/sdk",
+    "packages/issuer",
+    "apps/demo",
+    "packages/credential",
+    "packages/receipt-reader",
+    "packages/wallet"
+  ],
+  "scripts": {
+    "passkey-demo": "npm run build && npm start --workspace @vouch/passkey-demo",
+    "build": "npm run build --workspace @vouch/sdk",
+    "sso": "npm start --workspace @vouch/sso",
+    "configure-passkey-demo": "node apps/passkey-demo/scripts/configure.js",
+    "fake-handoff": "node packages/sso/fixtures/fake-handoff/main.js",
+    "test:fake-handoff": "node --test packages/sso/fixtures/fake-handoff/handoff.test.js",
+    "contact-demo": "npm run build && npm start --workspace @vouch/contact-demo",
+    "test:contact": "node --test apps/demo/test/*.test.js",
+    "test:contact:browser": "npm run build && node apps/demo/test/browser.mjs",
+    "p3:sso": "npm run build && node apps/demo/src/p3-sso.js",
+    "p3:issuer": "node apps/demo/src/p3-issuer.js"
+  }
+}

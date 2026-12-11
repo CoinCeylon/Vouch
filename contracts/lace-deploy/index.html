@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vouch P1 – deploy via Lace (Preprod)</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    fieldset { margin-bottom: 1rem; }
+    label { display: block; margin: .4rem 0; }
+    input { width: 100%; padding: .3rem; font: inherit; }
+    button { margin: .3rem .5rem .3rem 0; padding: .4rem .9rem; font: inherit; }
+    pre { background: #111; color: #ddd; padding: 1rem; white-space: pre-wrap; word-break: break-all; min-height: 8rem; }
+  </style>
+</head>
+<body>
+  <h1>Vouch P1 – deploy and call via Lace (Preprod only)</h1>
+  <p>Contract: <code>contracts/src/minimal.compact</code> (S1/S2 build). Proofs go to the proof server set in Lace (default <code>localhost:6300</code>).</p>
+
+  <fieldset>
+    <legend>1. Secrets (kept in this tab's memory only, never saved)</legend>
+    <label>Blockfrost "Midnight Preprod" project id
+      <input id="blockfrost" type="password" autocomplete="off" /></label>
+    <label>Private-state password (16+ chars, 3 of: lower/upper/digit/symbol). Use the SAME one for deploy and calls.
+      <input id="password" type="password" autocomplete="off" /></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Actions</legend>
+    <button id="connect">Connect Lace</button>
+    <button id="deploy" disabled>Deploy contract</button>
+    <label>Contract address (filled after deploy, or paste one deployed from this browser)
+      <input id="address" autocomplete="off" /></label>
+    <button id="call" disabled>Call proveKnowsSecret</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. S5 secret check (searches public chain data for the secret; never shows the secret)</legend>
+    <label>Call txIds to check, comma separated (deploy tx is always checked)
+      <input id="txids" autocomplete="off" value="003fd14d423bb21b7c5ff84883275c63a2130fdb6d5d81f03d83e7cfff89691109,00e8f746f0da6b0f7a62360366a77cf8e3bee5ec93b8868a406f3e030e7195e78a,005cd7f992e379be19a1c90e9a555ca4f1446b8bc729fe554f32110b446342c0e8" /></label>
+    <button id="s5" disabled>Run S5 secret check</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. S6c issuer check (contract src/issuer-check.compact, S6a THROWAWAY TEST key pinned)</legend>
+    <button id="deploy6" disabled>Deploy issuer-check</button>
+    <label>issuer-check contract address (filled after deploy)
+      <input id="address6" autocomplete="off" /></label>
+    <button id="valid6" disabled>Call with valid message [1, 42]</button>
+    <button id="tampered6" disabled>Call with tampered message [1, 43]</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>5. S7a/S7b claim (contract src/vouch-claim.compact, THROWAWAY TEST fixture test-vectors/s7a-credential.json)</legend>
+    <button id="deploy7" disabled>Deploy vouch-claim</button>
+    <label>vouch-claim contract address (filled after deploy)
+      <input id="address7" autocomplete="off" /></label>
+    <button id="valid7" disabled>Claim: valid (email, deadline now + 10 min)</button>
+    <button id="wrongch7" disabled>Claim: wrong channel (request sms)</button>
+    <button id="expired7" disabled>Claim: expired (deadline after expiresAt)</button>
+    <button id="replay7" disabled>S7b: claim the same credential again (replay)</button>
+    <button id="privacy7" disabled>S7b: privacy check (search public data)</button>
+  </fieldset>
+
+  <pre id="log"></pre>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

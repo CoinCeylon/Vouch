@@ -1,0 +1,18 @@
+// P1-S6a: probe contract. Proves only that Compact 0.37.0 can check a Jubjub Schnorr signature.
+// Not the Vouch contract. No ledger, no witness: a "pure" circuit, so it can also run as plain JS.
+// The real contract (S6b) will read the issuer key from the ledger instead of taking it as an argument.
+
+// Says which Compact language version this file is written for (same form as minimal.compact).
+pragma language_version >= 0.29;
+
+// Brings in the standard library, which holds jubjubSchnorrVerify and the JubjubSchnorrSignature type.
+import CompactStandardLibrary;
+
+// One public circuit: checks that `sig` is a valid signature over `msg` by the holder of key `pk`.
+// msg: the signed message as 2 field elements (the standard library verifier signs a Vector<n, Field>).
+// pk: the issuer's public key, a point on the Jubjub curve.
+// sig: the signature (an announcement point R and a response number s).
+export circuit checkSignature(msg: Vector<2, Field>, pk: JubjubPoint, sig: JubjubSchnorrSignature): [] {
+  // Fails, so no proof can be made, unless s·G == R + c·pk. Argument order (msg, sig, pk) taken from the compiler's own error message.
+  assert(jubjubSchnorrVerify<2>(msg, sig, pk), "bad signature");
+} // End of the circuit.
