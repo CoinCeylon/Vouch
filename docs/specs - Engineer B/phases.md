@@ -86,14 +86,14 @@ Detail: [P2-T01.md](P2-T01.md)
 
 ## P3 Integrate email (Dec 11 to 12)
 
-1. [ ] S1 Real handoff plus real issuer
+1. [x] S1 Real handoff plus real issuer (2026-12-11: P3 contract `cd5e464f…d7e2` with A's keys, [P3-T01.md](P3-T01.md))
 2. [x] S2 Real receipt reader against Preprod (2026-12-10, [P3-T01.md](P3-T01.md))
 3. [ ] S3 First end-to-end run with A
 4. [ ] S4 Fix what breaks
 
 ## P4 Use case and hardening (Dec 12 to 13)
 
-1. [ ] S1 Domain claim in the credential
+1. [x] S1 Domain claim in the credential: dropped for the MVP (2026-12-11, #40)
 2. [ ] S2 Per-person tag decision and implementation
 3. [x] S3 Replay, expiry and wrong-channel tests (2026-12-10, [P4-T01.md](P4-T01.md))
 4. [x] S4 Failure handling and timeouts (2026-12-10, [P4-T01.md](P4-T01.md), Preprod run passed)
