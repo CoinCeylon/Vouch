@@ -36,6 +36,11 @@ Setup for a new user (Lace, DUST, proof server, Blockfrost): [SETUP.md](SETUP.md
 - After `claim_failed`, `already_used` or `network`, the wallet checks the chain for this request's receipt (#33). If it is there, it shows Done.
 - A warning shows when under 2 minutes are left before proving.
 
+## Profiles
+
+- `dev` (default): B's fake A and the P1 S7b contract with the TEST-ONLY keys.
+- `p3`: `VITE_PROFILE=p3 VOUCH_FAKE_A=0 npm run dev`. A's SSO (`http://localhost:3000`) and issuer (`http://issuer.localhost:3004`), the P3 contract and A's real public keys from `@vouch/credential/deployments/preprod-p3.json`.
+
 ## Config (`.env.local`, nothing secret)
 
 | Variable | Default |

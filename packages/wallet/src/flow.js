@@ -31,6 +31,7 @@ export const MESSAGES = {
   no_dust: 'Your Lace wallet has no DUST to pay the fee.',
   claim_rejected: 'The proof was rejected.',
   claim_failed: 'The proof could not be submitted.',
+  bad_config: 'The wallet is not set up: the contract address is missing. Ask the team.',
   lace_rejected: 'You declined in Lace. Try again and approve the request in Lace.',
   claim_deadline: 'The request expired before the proof reached the chain. Go back to the site and start again.',
   already_used: 'This verification was already used, and its proof is not on chain for this request. Go back to the site and start again.',

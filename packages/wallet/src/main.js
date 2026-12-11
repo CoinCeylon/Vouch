@@ -41,6 +41,10 @@ function tick() {
 
 async function start() {
   $('testkeys').hidden = !config.usingTestKeys;
+  if (!/^[0-9a-f]{64}$/.test(config.contractAddress ?? '')) {
+    fail(new WalletError('bad_config', `no contract address for profile ${config.profile}`));
+    return;
+  }
   if (!location.hash) { status('Open this wallet from a site that uses Vouch.'); return; }
   try {
     const link = parseHandoffFragment(location.hash, config.ssoAllowlist);

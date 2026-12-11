@@ -1,20 +1,36 @@
 // Wallet config (browser). Override with VITE_* variables in packages/wallet/.env.local (never commit secrets; nothing
-// here is secret). Defaults are the P2 dev setup: fake A on :5175 and the P1 S7b contract with the TEST-ONLY keys.
-import keys from '@vouch/credential/fixtures/test-issuer-keys.json';
+// here is secret). Two profiles:
+//   dev (default): B's fake A on :5175 and the P1 S7b contract with the THROWAWAY TEST-ONLY keys.
+//   p3 (VITE_PROFILE=p3): A's real SSO and issuer, and the P3 contract with A's real issuer PUBLIC keys pinned.
+import testKeys from '@vouch/credential/fixtures/test-issuer-keys.json';
+import p3 from '@vouch/credential/deployments/preprod-p3.json';
 
 const env = import.meta.env ?? {};
 const list = (s) => String(s).split(',').map((x) => x.trim()).filter(Boolean);
+const profile = env.VITE_PROFILE === 'p3' ? 'p3' : 'dev';
+
+const defaults = profile === 'p3' ? {
+  ssoAllowlist: 'http://localhost:3000',                 // A's P3 SSO (exact origin, SHARED.md §3a)
+  issuerOrigin: 'http://issuer.localhost:3004',          // A's P3 issuer
+  contractAddress: p3.contractAddress,
+  keys: p3.issuerPublicKeys,
+} : {
+  ssoAllowlist: 'http://localhost:5175,http://127.0.0.1:3003', // B's dev fake A, A's fake handoff
+  issuerOrigin: 'http://localhost:5175',
+  contractAddress: '6b9438404b113615f5a259b8887983e68b5db0d7082f16045765858fc9fbb1ac',
+  keys: { email: testKeys.email.publicKey, sms: testKeys.sms.publicKey },
+};
 
 export const config = Object.freeze({
+  profile,
   network: 'preprod',                                                     // Preprod only
-  // Exact origins (SHARED.md §3a): B's dev fake A, and A's fake handoff (packages/sso/fixtures/fake-handoff, port 3003).
-  ssoAllowlist: list(env.VITE_SSO_ALLOWLIST ?? 'http://localhost:5175,http://127.0.0.1:3003'),
-  issuerOrigin: env.VITE_ISSUER_ORIGIN ?? 'http://localhost:5175',
-  contractAddress: env.VITE_CONTRACT_ADDRESS ?? '6b9438404b113615f5a259b8887983e68b5db0d7082f16045765858fc9fbb1ac',
-  // Public keys PINNED in that contract. Defaults: TEST-ONLY fixture keys (same as the S7b deploy).
+  ssoAllowlist: list(env.VITE_SSO_ALLOWLIST ?? defaults.ssoAllowlist),
+  issuerOrigin: env.VITE_ISSUER_ORIGIN ?? defaults.issuerOrigin,
+  contractAddress: env.VITE_CONTRACT_ADDRESS ?? defaults.contractAddress,
+  // Public keys PINNED in that contract. The wallet pre-checks the credential against these, never the credential's own key.
   pinnedKeys: {
-    email: env.VITE_ISSUER_PK_EMAIL ? JSON.parse(env.VITE_ISSUER_PK_EMAIL) : keys.email.publicKey,
-    sms: env.VITE_ISSUER_PK_SMS ? JSON.parse(env.VITE_ISSUER_PK_SMS) : keys.sms.publicKey,
+    email: env.VITE_ISSUER_PK_EMAIL ? JSON.parse(env.VITE_ISSUER_PK_EMAIL) : defaults.keys.email,
+    sms: env.VITE_ISSUER_PK_SMS ? JSON.parse(env.VITE_ISSUER_PK_SMS) : defaults.keys.sms,
   },
-  usingTestKeys: !env.VITE_ISSUER_PK_EMAIL,
+  usingTestKeys: profile === 'dev' && !env.VITE_ISSUER_PK_EMAIL,
 });
