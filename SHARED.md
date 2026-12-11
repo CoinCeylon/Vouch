@@ -70,7 +70,7 @@ expectedReceipt   = H("vouch:receipt:v1", walletSecret, nonce)   // registered w
 - The roadmap calls for a **fresh secret on every request**. That makes requests unlinkable to each other, but it also means one person can hold many credentials. See the open decision "per-request secret vs one-person-one-vote" in §7.
 - The contract also records a one-time **credential nullifier** to stop replay. Its exact form lives inside the contract (B) and is not part of any interface (TO CONFIRM in B's spec).
 
-### a) SSO to wallet handoff (A defines, B consumes): AGREED
+### a) SSO to wallet handoff (A defines, B consumes): IMPLEMENTED
 
 **Channel.** The authenticated SSO browser page redirects the user to the wallet's own origin and puts the token in the URL fragment, so it never reaches a server log:
 
@@ -101,7 +101,7 @@ POST {ssoOrigin}/v1/handoff/{handoffToken}/receipt
 body: { expectedReceipt: Hex32 }
 204 → bound to the pending interaction (consumes the token)
 400 → malformed body · 404 → unknown token
-409 → this receipt digest is already reserved by another still-live interaction
+409 → this receipt digest is already reserved by another interaction, live or expired
 410 → token expired, or already used (including a repeat POST after a successful one)
 403 → browser Origin (including preflight) is not the configured wallet origin
 ```
@@ -213,8 +213,8 @@ States: draft → agreed → implemented → integrated.
 | Interface | Status |
 | --- | --- |
 | Key derivations (holderCommitment, expectedReceipt) | draft |
-| a) SSO to wallet handoff | agreed |
-| b) Credential format and signing message | implemented; issuer HTTP documentation pending B review |
+| a) SSO to wallet handoff | implemented |
+| b) Credential format and signing message | implemented |
 | c) Receipt reader | draft |
 
 ---
