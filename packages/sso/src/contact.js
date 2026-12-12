@@ -3,6 +3,19 @@ import express from 'express';
 import { errors, interactionPolicy } from 'oidc-provider';
 import { opaque, page, sameOrigin } from './http.js';
 
+// P6: one masked line per step (06-evidence.md). Hex ids show only their first and last 4 characters.
+const maskHex = (h) => (typeof h === 'string' && h.length > 8 ? `${h.slice(0, 4)}…${h.slice(-4)}` : '***');
+const esc = (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+// P6 (AC-12): what the site learns and what it does not, on the consent and contact pages.
+export function learnsBlock(channel) {
+  const thing = channel === 'sms' ? 'a verified phone number' : channel === 'email' ? 'a verified email address' : undefined;
+  const raw = channel === 'sms' ? 'your phone number' : channel === 'email' ? 'your email address' : 'your email address or phone number';
+  return '<p><strong>This site will learn:</strong> ' + (thing ? 'that you control ' + thing + ', and ' : '')
+    + 'an ID that only this site sees.</p><p><strong>It will not learn:</strong> ' + raw
+    + ', the other sites you use, or anything about your wallet.</p>';
+}
+
 export const contactClaims = { email: 'verified_email_control', sms: 'verified_phone_control' };
 export const contactScopes = Object.values(contactClaims);
 const promptName = 'contact_verification';
@@ -17,7 +30,11 @@ function channelFor(scope = '') {
   return email ? 'email' : sms ? 'sms' : undefined;
 }
 
-export function createContactVerification({ pool, origin, walletOrigin, contractAddress, receiptReader }) {
+// graceSeconds (P6, #43): the contract refuses claims after the deadline (blockTimeLt), so a finalized receipt landed in
+// time. A check that arrives after the deadline is still granted within this window, but only for a finalized receipt.
+export function createContactVerification({ pool, origin, walletOrigin, contractAddress, receiptReader,
+  graceSeconds = Number(process.env.CONTACT_GRACE_SECONDS ?? 600), clientName = (id) => id, log = console.log }) {
+  if (!Number.isSafeInteger(graceSeconds) || graceSeconds < 0) throw new Error('CONTACT_GRACE_SECONDS must be a whole number of seconds');
   const wallet = new URL(walletOrigin);
   const local = new URL(origin).protocol === 'http:';
   const localWallet = local && wallet.protocol === 'http:' &&
@@ -59,6 +76,33 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
     return record;
   }
 
+  async function requestForInteraction(uid, session, params, channel) {
+    const { rows: [row] } = await pool.query(
+      `SELECT receipt, grant_id, deadline <= extract(epoch from now()) AS expired,
+              deadline + $6 > extract(epoch from now()) AS in_grace
+       FROM vouch_contact_requests WHERE interaction_id = $1 AND account_id = $2
+       AND session_uid = $3 AND client_id = $4 AND channel = $5`,
+      [uid, session.accountId, session.uid, params.client_id, channel, graceSeconds],
+    );
+    return row;
+  }
+
+  // Reader results are cached 5 s per interaction so polling does not hammer the indexer. The check form asks fresh.
+  const readCache = new Map();
+  async function readReceipt(uid, expectedReceipt, channel, { fresh = false } = {}) {
+    const hit = readCache.get(uid);
+    if (!fresh && hit && hit.receipt === expectedReceipt && Date.now() - hit.at < 5_000) return hit.result;
+    let result;
+    try {
+      result = await receiptReader.check({ expectedReceipt, channel, network: 'preprod', contractAddress });
+    } catch {
+      result = { status: 'unavailable' };
+    }
+    readCache.set(uid, { at: Date.now(), receipt: expectedReceipt, result });
+    if (readCache.size > 1000) readCache.delete(readCache.keys().next().value);
+    return result;
+  }
+
   function cors(req, res, next) {
     res.vary('Origin');
     if (req.get('Origin') !== undefined && req.get('Origin') !== wallet.origin) return res.sendStatus(403);
@@ -97,6 +141,7 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
            INSERT INTO vouch_contact_receipt_reservations (digest) SELECT receipt FROM registered`,
           [row.interaction_id, receipt, hashToken(req.params.token)],
         );
+        if (rowCount) log(`[sso]    receipt registered ${maskHex(receipt)}`);
         res.sendStatus(rowCount ? 204 : 410);
       } catch (error) {
         if (error.code !== '23505') throw error;
@@ -120,6 +165,7 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
           randomBytes(32).toString('hex')],
       );
       if (!rowCount) return page(res.status(409), 'Handoff already started', '<p>Return to the sign-in tab to check verification or start a new sign-in.</p>');
+      log(`[sso]    sign in started for site "${clientName(params.client_id)}" (${channelFor(params.scope)})`);
       const target = new URL('/handoff', wallet);
       target.hash = new URLSearchParams({ token, sso: origin }).toString();
       res.redirect(303, target.href);
@@ -130,31 +176,37 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
       return provider.interactionFinished(req, res, { error: 'access_denied' }, { mergeWithLastSubmission: false });
     });
 
+    // P6 (AC-11): the contact page polls this and submits the check form by itself once the receipt is finalized.
+    app.get(action + '/status', async (req, res) => {
+      const { uid, session, params } = await details(req, res, promptName);
+      const channel = channelFor(params.scope);
+      const row = await requestForInteraction(uid, session, params, channel);
+      if (!row) return res.json({ state: 'waiting' });
+      if (row.expired && !(row.receipt && row.in_grace)) return res.json({ state: 'expired' });
+      if (row.grant_id) return res.json({ state: 'ready' });
+      if (!row.receipt) return res.json({ state: 'waiting' });
+      const result = await readReceipt(uid, row.receipt, channel);
+      if (result?.status === 'finalized') return res.json({ state: 'ready' });
+      res.json({ state: row.expired ? 'expired' : 'waiting' });
+    });
+
     app.post(action + '/check', sameOrigin(origin), async (req, res) => {
       const { uid, session, params } = await details(req, res, promptName);
       const channel = channelFor(params.scope);
-      const { rows: [row] } = await pool.query(
-        `SELECT receipt, grant_id, deadline <= extract(epoch from now()) AS expired
-         FROM vouch_contact_requests WHERE interaction_id = $1 AND account_id = $2
-         AND session_uid = $3 AND client_id = $4 AND channel = $5`,
-        [uid, session.accountId, session.uid, params.client_id, channel],
-      );
+      const row = await requestForInteraction(uid, session, params, channel);
       const complete = (grantId) => provider.interactionFinished(req, res, {
         consent: { grantId }, contactVerification: { grantId },
       }, { mergeWithLastSubmission: true });
       const expired = () => provider.interactionFinished(req, res, {
         error: 'access_denied', error_description: 'Contact verification expired',
       }, { mergeWithLastSubmission: false });
-      if (row?.expired) return expired();
+      // #43: past the deadline, only a registered receipt still inside the grace window is looked at again.
+      if (row?.expired && !(row.receipt && row.in_grace)) return expired();
       if (row?.grant_id) return complete(row.grant_id);
       if (!row?.receipt) return render(res, params.scope, uid, 'Finish the steps in the wallet, then check again.');
 
-      let result;
-      try {
-        result = await receiptReader.check({ expectedReceipt: row.receipt, channel, network: 'preprod', contractAddress });
-      } catch {
-        result = { status: 'unavailable' };
-      }
+      const result = await readReceipt(uid, row.receipt, channel, { fresh: true });
+      if (result?.status !== 'finalized' && row.expired) return expired();
       if (result?.status !== 'finalized') {
         return render(res, params.scope, uid, result?.status === 'pending'
           ? 'The receipt is still pending.' : 'The receipt reader is unavailable. Try checking again.');
@@ -165,10 +217,13 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
       const grantId = await grant.save();
       const { rowCount } = await pool.query(
         `UPDATE vouch_contact_requests SET grant_id = $2, completed_at = now()
-         WHERE interaction_id = $1 AND grant_id IS NULL AND deadline > extract(epoch from now())`,
-        [uid, grantId],
+         WHERE interaction_id = $1 AND grant_id IS NULL AND deadline + $3 > extract(epoch from now())`,
+        [uid, grantId, graceSeconds],
       );
-      if (rowCount) return complete(grantId);
+      if (rowCount) {
+        log(`[sso]    receipt ${maskHex(row.receipt)} found on chain, grant given`);
+        return complete(grantId);
+      }
       await grant.destroy();
       const { rows: [updated] } = await pool.query(
         'SELECT grant_id FROM vouch_contact_requests WHERE interaction_id = $1', [uid],
@@ -181,11 +236,13 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
     const label = channelFor(scope) === 'email' ? 'email address' : 'phone number';
     const path = '/interaction/' + encodeURIComponent(uid) + '/contact/';
     return page(res, 'Verify your ' + label, '<p>The app will receive a confirmation that you control this '
-      + label + '.</p><p role="status">' + status + '</p>'
+      + label + '.</p>' + learnsBlock(channelFor(scope)) + '<p role="status" id="contact-status" data-status-url="'
+      + esc(path + 'status') + '">' + status + '</p>'
       + '<form method="post" action="' + path + 'start" target="_blank" rel="noopener"><button>Open wallet</button></form>'
       + '<form method="post" action="' + path + 'check"><button>Check verification</button></form>'
-      + '<form method="post" action="' + path + 'cancel"><button>Cancel verification</button></form>');
+      + '<form method="post" action="' + path + 'cancel"><button>Cancel verification</button></form>'
+      + '<script defer src="/contact-poll.js"></script>');
   }
 
-  return { policy, promptName, verifiedChannel, mount, render };
+  return { policy, promptName, verifiedChannel, mount, render, graceSeconds };
 }

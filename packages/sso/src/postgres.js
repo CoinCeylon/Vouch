@@ -2,9 +2,22 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { errors } from 'oidc-provider';
 
-export async function openDatabase(connectionString) {
-  if (!connectionString) throw new Error('DATABASE_URL is required');
-  const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 5_000 });
+// P6: a database setting is either a connection string (local runs) or pg options with the password read from a
+// Compose secret file, so no password sits in an environment value (05-stack.md).
+export async function databaseFromEnv(env = process.env, { urlVar = 'DATABASE_URL', passwordFileVar = 'SSO_DB_PASSWORD_FILE' } = {}) {
+  if (env[urlVar]) return env[urlVar];
+  const file = env[passwordFileVar];
+  if (!env.PGHOST || !file) return undefined;
+  return {
+    host: env.PGHOST, port: Number(env.PGPORT ?? 5432), user: env.PGUSER, database: env.PGDATABASE,
+    password: (await readFile(file, 'utf8')).trim(),
+  };
+}
+
+export async function openDatabase(connection) {
+  if (!connection) throw new Error('DATABASE_URL is required');
+  const options = typeof connection === 'string' ? { connectionString: connection } : connection;
+  const pool = new pg.Pool({ ...options, connectionTimeoutMillis: 5_000 });
   pool.on('error', () => console.error('PostgreSQL idle connection failed'));
   try {
     const connection = await pool.connect();

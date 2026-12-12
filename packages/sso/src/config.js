@@ -2,10 +2,13 @@ import { createPrivateKey } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 export async function loadConfig(env = process.env) {
-  if (!env.VOUCH_CONFIG) throw new Error('VOUCH_CONFIG must name the local provider configuration file');
-  const config = JSON.parse(await readFile(env.VOUCH_CONFIG, 'utf8'));
+  // P6: VOUCH_CONFIG_FILE is the Compose secret path; VOUCH_CONFIG stays for local runs.
+  const file = env.VOUCH_CONFIG ?? env.VOUCH_CONFIG_FILE;
+  if (!file) throw new Error('VOUCH_CONFIG must name the local provider configuration file');
+  const config = JSON.parse(await readFile(file, 'utf8'));
   const issuer = new URL(config.issuer);
-  const local = issuer.protocol === 'http:' && issuer.hostname === 'localhost';
+  // P6: *.localhost names (sso.localhost) are loopback and secure contexts in browsers, like localhost.
+  const local = issuer.protocol === 'http:' && (issuer.hostname === 'localhost' || issuer.hostname.endsWith('.localhost'));
   if ((!local && issuer.protocol !== 'https:') || issuer.href !== issuer.origin + '/') {
     throw new Error('Set issuer to an HTTPS origin or an explicit localhost HTTP origin');
   }
@@ -45,9 +48,10 @@ export async function loadConfig(env = process.env) {
   };
 }
 
-export function listen(app, port) {
+// P6: VOUCH_LISTEN_HOST lets a container listen on 0.0.0.0; local runs stay on loopback.
+export function listen(app, port, host = process.env.VOUCH_LISTEN_HOST ?? '127.0.0.1') {
   return new Promise((resolve, reject) => {
-    const server = app.listen(port, '127.0.0.1', () => resolve(server));
+    const server = app.listen(port, host, () => resolve(server));
     server.once('error', reject);
   });
 }

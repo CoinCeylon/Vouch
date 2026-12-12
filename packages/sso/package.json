@@ -7,7 +7,9 @@
     ".": "./src/identity-provider.js",
     "./http": "./src/http.js",
     "./config": "./src/config.js",
-    "./runtime": "./src/runtime.js"
+    "./runtime": "./src/runtime.js",
+    "./internal": "./src/internal.js",
+    "./postgres": "./src/postgres.js"
   },
   "engines": {
     "node": ">=22"

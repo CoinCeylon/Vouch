@@ -11,7 +11,7 @@ import {
 // hostnames so the provider and the reference app keep their cookies separate.
 import { opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
 import { createAdapter } from './postgres.js';
-import { contactClaims, contactScopes, createContactVerification } from './contact.js';
+import { contactClaims, contactScopes, createContactVerification, learnsBlock } from './contact.js';
 
 export function createIdentityProvider({ issuer, clients, signingKey, cookieSecret, subjectSecret, rpID, pool, trustProxy = false, contact }) {
   const origin = new URL(issuer).origin;
@@ -58,6 +58,12 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
   const idp = site(origin, formTargets);
   idp.get('/webauthn.js', (_req, res) => res.sendFile(fileURLToPath(new URL('../dist/bundle/index.umd.min.js', import.meta.resolve('@simplewebauthn/browser')))));
   idp.get('/passkey.js', (_req, res) => res.sendFile(fileURLToPath(new URL('./passkey.js', import.meta.url))));
+  // P6: auto finish on the contact page (external file: the CSP allows only script-src 'self').
+  idp.get('/contact-poll.js', (_req, res) => res.sendFile(fileURLToPath(new URL('../public/contact-poll.js', import.meta.url))));
+  // P6: Docker healthcheck. Exempt from the Host check in site(); answers once the database answers.
+  idp.get('/health', async (_req, res) => {
+    try { await pool.query('SELECT 1'); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+  });
 
   const interaction = '/interaction/:uid';
   // Resolve the interaction from the provider's browser cookie and check
@@ -85,7 +91,8 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
     if (prompt.name === 'consent') {
       const name = clients.find(({ id }) => id === params.client_id)?.name ?? 'the requesting app';
       const escapedName = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      return page(res, 'Allow sign-in', '<p>' + escapedName + ' will receive an app-specific account ID.</p><form method="post" action="./'
+      const channel = params.scope?.includes(contactClaims.sms) ? 'sms' : params.scope?.includes(contactClaims.email) ? 'email' : undefined;
+      return page(res, 'Allow sign-in', '<p>' + escapedName + ' will receive an app-specific account ID.</p>' + learnsBlock(channel) + '<form method="post" action="./'
         + req.params.uid + '/consent"><button name="decision" value="allow">Allow</button> '
         + '<button name="decision" value="deny">Deny</button></form>');
     }

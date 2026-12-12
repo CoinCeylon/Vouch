@@ -15,6 +15,8 @@ export function site(origin, formTargets = []) {
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': `default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self' ${formOrigins.join(' ')}; frame-ancestors 'none'; base-uri 'none'`,
     });
+    // P6: the Docker healthcheck calls GET /health as localhost, so only that route skips the Host check.
+    if (req.method === 'GET' && req.path === '/health') return next();
     if (req.get('host') !== new URL(origin).host) return res.sendStatus(400);
     next();
   });

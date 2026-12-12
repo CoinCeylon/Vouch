@@ -3,9 +3,11 @@ import { readFile } from 'node:fs/promises';
 import express from 'express';
 import pg from 'pg';
 
-export async function openIssuerDatabase(connectionString) {
-  if (!connectionString) throw new Error('ISSUER_DATABASE_URL is required');
-  const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 5_000 });
+// P6: `connection` is a connection string (local runs) or pg options with the password from a Compose secret file.
+export async function openIssuerDatabase(connection) {
+  if (!connection) throw new Error('ISSUER_DATABASE_URL is required');
+  const options = typeof connection === 'string' ? { connectionString: connection } : connection;
+  const pool = new pg.Pool({ ...options, connectionTimeoutMillis: 5_000 });
   pool.on('error', () => console.error('Issuer database idle connection failed'));
   try {
     await pool.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
@@ -26,7 +28,12 @@ function normalize(channel, destination) {
   return undefined;
 }
 
-export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, signCredential }) {
+// P6: masked step lines (06-evidence.md). The code itself is never logged.
+const maskEmail = (v) => { const m = /^([^@])[^@]*@([^@.])[^@]*\.([^@]+)$/.exec(v); return m ? `${m[1]}***@${m[2]}***.${m[3].split('.').pop()}` : '***'; };
+const maskPhone = (v) => (v.length > 5 ? v.slice(0, 3) + '*'.repeat(v.length - 5) + v.slice(-2) : '***');
+const maskHex = (h) => (typeof h === 'string' && h.length > 8 ? `${h.slice(0, 4)}…${h.slice(-4)}` : '***');
+
+export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, signCredential, log = console.log }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', false);
@@ -35,11 +42,16 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     res.vary('Origin');
+    // P6: the Docker healthcheck calls GET /health as localhost.
+    if (req.method === 'GET' && req.path === '/health') return next();
     if (req.get('host') !== new URL(origin).host) return res.sendStatus(400);
     const browser = req.get('Origin');
     if (browser !== undefined && browser !== walletOrigin) return res.sendStatus(403);
     if (browser === walletOrigin) res.set('Access-Control-Allow-Origin', walletOrigin);
     next();
+  });
+  app.get('/health', async (_req, res) => {
+    try { await pool.query('SELECT 1'); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
   });
   app.options(['/v1/challenges', '/v1/challenges/:id/verify'], (_req, res) => res.set({
     'Access-Control-Allow-Methods': 'POST',
@@ -51,7 +63,7 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
     const { channel, holderCommitment } = req.body ?? {};
     const destination = normalize(channel, req.body?.destination);
     if (!destination || typeof holderCommitment !== 'string' || !/^[a-f0-9]{64}$/.test(holderCommitment)) {
-      return res.sendStatus(400);
+      return res.status(400).json({ error: 'bad_destination' });
     }
     const id = randomBytes(32).toString('base64url');
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -94,6 +106,7 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
       await pool.query('DELETE FROM issuer_challenges WHERE id = $1', [id]);
       return res.sendStatus(503);
     }
+    log(`[issuer] code sent to ${channel === 'sms' ? maskPhone(destination) : maskEmail(destination)} (${channel})`);
     res.status(201).json({ id, expiresAt });
   });
 
@@ -111,6 +124,7 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
     if (!record?.verified) return res.sendStatus(400);
     const credential = await signCredential({ channel: record.channel,
       holderCommitment: record.commitment, expiresAt: Math.floor(Date.now() / 1000) + 600 });
+    log(`[issuer] credential signed for holder ${maskHex(record.commitment)} (${record.channel})`);
     res.json(credential);
   });
 
