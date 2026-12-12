@@ -5,50 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="referrer" content="no-referrer" />
   <title>Vouch wallet (Preprod)</title>
-  <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #1b1b1f; }
-    h1 { font-size: 1.3rem; margin: 0 0 .25rem; } .muted { color: #666; font-size: .9rem; }
-    section { border: 1px solid #ddd; border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
-    section[hidden] { display: none; }
-    label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
-    input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
-    button { margin-top: .8rem; padding: .55rem 1rem; font: inherit; border: 0; border-radius: 6px; background: #3a3ad6; color: #fff; cursor: pointer; }
-    button:disabled { background: #aaa; cursor: default; }
-    .err { background: #fdecec; border-color: #e6a1a1; } .ok { background: #ebf8ee; border-color: #9fd3ad; }
-    .bar { display: flex; justify-content: space-between; } code, #done-detail, #err-detail { word-break: break-all; } code { font-size: .8rem; }
-    .test { background: #fff6d6; border: 1px solid #e8cf73; padding: .4rem .6rem; border-radius: 6px; font-size: .85rem; }
-  </style>
+  <!-- Layout only (P6 S9). Final colours and type follow the Canva design when it arrives. -->
+  <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
-  <div class="bar"><h1>Vouch wallet</h1><span class="muted" id="net">Midnight Preprod</span></div>
-  <p class="muted" id="status">Loading…</p>
-  <p class="test" id="warn" hidden role="status"></p>
-  <p class="test" id="testkeys" hidden>Development build: the contract's issuer keys are THROWAWAY TEST-ONLY keys.</p>
+  <header class="bar"><h1>Vouch</h1><span class="muted" id="net">Midnight Preprod</span></header>
+
+  <ol class="steps" id="steps" aria-label="Progress">
+    <li data-step="1">Enter</li><li data-step="2">Code</li><li data-step="3">Prove</li><li data-step="4">Done</li>
+  </ol>
+  <div class="clock" id="clock" hidden>Time left <strong id="countdown">–</strong></div>
+  <p class="privacy" id="privacy">Your email or phone number goes only to the issuer. Vouch and the site never see it.</p>
+
+  <p class="muted" id="status" role="status">Loading…</p>
+  <p class="note" id="warn" hidden role="status"></p>
+  <p class="note" id="testkeys" hidden>Development build: the contract's issuer keys are THROWAWAY TEST-ONLY keys.</p>
 
   <section id="s-request" hidden>
     <strong id="req-title"></strong>
-    <p class="muted">Time left: <span id="countdown">–</span>. Your email is sent only to the verification service; the site never sees it.</p>
-    <label for="dest">Email address</label>
+    <label for="dest" id="dest-label">Email address</label>
     <input id="dest" type="email" autocomplete="email" />
+    <p class="muted" id="dest-hint" hidden>Include your country code, for example +94 77 123 4567.</p>
     <button id="send">Send code</button>
   </section>
 
   <section id="s-code" hidden>
-    <label for="code">Enter the 6-digit code we emailed you</label>
+    <label for="code" id="code-label">Enter the 6-digit code we sent you</label>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
-    <button id="verify">Verify</button> <button id="resend" type="button">New code</button>
+    <p class="muted" id="inbox-line" hidden><a id="inbox-link" target="_blank" rel="noopener">Open the demo inbox</a> to read the code.</p>
+    <button id="verify">Verify</button> <button id="resend" type="button" class="ghost">New code</button>
   </section>
 
   <section id="s-prove" hidden>
     <strong>Code verified.</strong>
-    <p class="muted">Next: register this request with the site, make the proof on this computer, and submit it with Lace (about 70 seconds; Lace asks you to approve).</p>
-    <label for="bf">Blockfrost Midnight Preprod project id (kept in memory only)</label>
-    <input id="bf" type="password" autocomplete="off" />
-    <button id="prove">Prove and submit</button>
+    <p class="muted" id="prove-text-hosted">Next: Vouch's prover makes the proof and pays the fee on Midnight. It takes about a minute. Nothing to install.</p>
+    <p class="muted" id="prove-text-lace" hidden>Next: register this request with the site, make the proof on this computer, and submit it with Lace (about 70 seconds; Lace asks you to approve). Lace mode needs Lace on Preprod with DUST, your own proof server on this computer, and a Blockfrost id.</p>
+    <div id="bf-box" hidden>
+      <label for="bf">Blockfrost Midnight Preprod project id (kept in memory only)</label>
+      <input id="bf" type="password" autocomplete="off" />
+    </div>
+    <button id="prove">Prove</button>
+    <p class="muted"><a href="#" id="use-lace">Use my own Lace wallet instead</a></p>
   </section>
 
   <section id="s-working" hidden><strong id="work-title">Working…</strong><p class="muted" id="work-detail"></p></section>
-  <section id="s-done" class="ok" hidden><strong>Done.</strong><p>Your proof is on chain. Go back to the site to finish signing in.</p><p class="muted" id="done-detail"></p></section>
+
+  <section id="s-relay" class="warnbox" hidden>
+    <strong>Vouch's prover is not available</strong>
+    <p id="relay-msg">Vouch's prover is busy or offline right now. You can try again in a minute, or use your own Lace wallet.</p>
+    <button id="relay-retry">Try again</button> <button id="relay-lace" type="button" class="ghost">Use Lace instead</button>
+    <p class="muted">Lace mode needs Lace on Preprod with DUST, your own proof server on this computer, and a Blockfrost id.</p>
+  </section>
+
+  <section id="s-done" class="ok" hidden><strong>Done.</strong><p>Your proof is on chain. Close this tab and go back to the sign in tab: it finishes by itself.</p><p class="muted" id="done-detail"></p></section>
   <section id="s-error" class="err" hidden><strong>Something went wrong</strong><p id="err-msg"></p><p class="muted" id="err-detail"></p><button id="retry" hidden>Try again</button></section>
 
   <script type="module" src="./src/main.js"></script>

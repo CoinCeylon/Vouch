@@ -8,6 +8,8 @@
   "engines": { "node": ">=22.12" },
   "scripts": {
     "dev": "vite",
+    "build:p6": "VITE_PROFILE=p6 vite build",
+    "serve": "node serve.js",
     "fake-a": "node dev/start-fake-a.mjs",
     "test": "node --test test/*.test.js"
   },

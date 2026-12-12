@@ -1,10 +1,14 @@
 // Wallet flow logic (SHARED.md §3a, §3b). No DOM and no chain here, so it runs in Node tests; fetch is injected.
 // Order: read handoff -> fresh walletSecret -> OTP with issuer -> pre-check credential -> register expectedReceipt
 // (consumes the token) -> prove + submit via Lace (chain.js) -> forget the secret.
-import { decodeCredential, holderCommitmentOf, isHex32, receiptOf, verifyCredential } from '@vouch/credential';
+import {
+  ClaimCheckError, E164, MIN_SECONDS_TO_CLAIM, assertTimeToClaim as sharedAssertTime, checkCredential as sharedCheck,
+  decodeCredential, holderCommitmentOf, isHex32, receiptOf, secondsLeft,
+} from '@vouch/credential';
 
 // Seconds a claim needs after the receipt is registered: P1 measured about 71 s (33 s proving). Open question #29.
-export const MIN_SECONDS_TO_CLAIM = 75;
+// P6: the value and the checks below live in @vouch/credential, shared with the relay.
+export { MIN_SECONDS_TO_CLAIM, secondsLeft };
 
 export class WalletError extends Error {
   constructor(code, detail) { super(MESSAGES[code] ?? code); this.name = 'WalletError'; this.code = code; this.detail = detail; }
@@ -20,6 +24,7 @@ export const MESSAGES = {
   too_late: 'There is not enough time left to make the proof before the request expires. Go back and start again.',
   network: 'Could not reach the service. Check your connection and try again.',
   bad_destination: 'Enter a valid email address.',
+  bad_phone: 'Enter a valid phone number with its country code, for example +94 77 123 4567.',
   issuer_error: 'The verification service had a problem. Try again.',
   code_rejected: 'That code did not work. It may be wrong, expired (5 minutes) or out of tries (5). Try again or ask for a new code.',
   rate_limited: 'Too many codes were requested. Wait a while and try again.',
@@ -33,8 +38,13 @@ export const MESSAGES = {
   claim_failed: 'The proof could not be submitted.',
   bad_config: 'The wallet is not set up: the contract address is missing. Ask the team.',
   lace_rejected: 'You declined in Lace. Try again and approve the request in Lace.',
+  lace_locked: 'Lace is locked or lost its connection. Unlock Lace, keep it open, then press Try again.',
   claim_deadline: 'The request expired before the proof reached the chain. Go back to the site and start again.',
   already_used: 'This verification was already used, and its proof is not on chain for this request. Go back to the site and start again.',
+  // P6: hosted mode (the relay proves and pays).
+  relay_no_dust: "Vouch's prover cannot pay fees right now. Use your own Lace wallet, or try later.",
+  relay_rate_limited: 'Too many proofs were requested. Wait a few minutes and try again.',
+  relay_not_ready: "Vouch's prover is busy or offline right now. You can try again in a minute, or use your own Lace wallet.",
 };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -81,9 +91,11 @@ export function newRequestSecrets(handoff, random = (n) => globalThis.crypto.get
 // 4. OTP with the issuer. Shapes follow A's issuer (packages/issuer/src/index.js on a/contact-verification, 4f34c30;
 // open question #31): create {channel, destination, holderCommitment} -> 201 {id, expiresAt} | 400 | 429 | 503.
 export async function requestCode(issuerOrigin, channel, destination, holderCommitment, { fetch: f = fetch, timeoutMs } = {}) {
-  if (channel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination ?? '')) throw new WalletError('bad_destination');
+  const badCode = channel === 'sms' ? 'bad_phone' : 'bad_destination';
+  if (channel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination ?? '')) throw new WalletError(badCode);
+  if (channel === 'sms' && !E164.test(destination ?? '')) throw new WalletError(badCode);
   const res = await call(f, `${issuerOrigin}/v1/challenges`, json({ channel, destination, holderCommitment }), timeoutMs);
-  if (res.status === 400) throw new WalletError('bad_destination');
+  if (res.status === 400) throw new WalletError(badCode);
   if (res.status === 429) throw new WalletError('rate_limited');
   if (res.status !== 201) throw new WalletError('issuer_error', `status ${res.status}`);
   const b = await res.json().catch(() => null);
@@ -104,23 +116,10 @@ export async function verifyCode(issuerOrigin, challengeId, code, { fetch: f = f
 }
 
 // 5. Pre-check the credential BEFORE consuming the handoff token, using the keys PINNED in the contract (never the
-// credential's own issuerPublicKey). Mirrors the circuit's checks except the nullifier and the chain time.
-export function checkCredential(cred, { handoff, holderCommitment, pinnedKeys }) {
-  const why = cred.channel !== handoff.channel ? 'wrong channel'
-    : cred.holderCommitment !== holderCommitment ? 'not bound to this wallet'
-    : cred.expiresAt < handoff.deadline ? 'expires before the request deadline'
-    : !verifyCredential(cred, pinnedKeys[cred.channel]) ? 'signature does not verify under the pinned issuer key'
-    : null;
-  if (why) throw new WalletError('bad_credential', why);
-  return cred;
-}
-
-export const secondsLeft = (handoff, now = nowSec) => handoff.deadline - now();
-export function assertTimeToClaim(handoff, now = nowSec) {
-  const left = secondsLeft(handoff, now);
-  if (left <= 0) throw new WalletError('expired');
-  if (left < MIN_SECONDS_TO_CLAIM) throw new WalletError('too_late', `${left} s left`);
-}
+// credential's own issuerPublicKey). Shared with the relay (@vouch/credential); errors become WalletErrors here.
+const asWalletError = (fn) => { try { return fn(); } catch (e) { throw e instanceof ClaimCheckError ? new WalletError(e.code, e.detail) : e; } };
+export const checkCredential = (cred, opts) => asWalletError(() => sharedCheck(cred, opts));
+export const assertTimeToClaim = (handoff, now, extraSeconds) => asWalletError(() => sharedAssertTime(handoff, now, extraSeconds));
 
 // 6. Register expectedReceipt. This CONSUMES the token and must happen before the proof is submitted (§3a).
 export async function registerReceipt({ token, ssoOrigin }, expectedReceipt, { fetch: f = fetch } = {}) {
@@ -133,7 +132,8 @@ export async function registerReceipt({ token, ssoOrigin }, expectedReceipt, { f
 }
 
 // P4 S4: turn a claim/Lace error into a wallet error code. Pure, so it is unit-tested.
-export const RETRYABLE = new Set(['lace_missing', 'lace_network', 'no_dust', 'network', 'claim_failed', 'lace_rejected']);
+export const RETRYABLE = new Set(['lace_missing', 'lace_network', 'no_dust', 'network', 'claim_failed', 'lace_rejected', 'lace_locked',
+  'relay_rate_limited', 'relay_not_ready']);
 export function classifyClaimError(e) {
   const msg = String(e?.message ?? e);
   const assertMsg = msg.match(/failed assert: ([\w ]+)/)?.[1]?.trim();
@@ -141,6 +141,9 @@ export function classifyClaimError(e) {
   if (assertMsg === 'credential already used') return new WalletError('already_used', assertMsg);
   if (assertMsg) return new WalletError('claim_rejected', assertMsg);
   if (/reject|denied|declin|cancel/i.test(msg)) return new WalletError('lace_rejected', msg);
+  // Seen 2026-12-11 with Lace locked: its extension channel closes mid claim ("Remote API with channel
+  // 'midnight-authenticator' was shutdown: object can no longer be used").
+  if (/was shutdown|can no longer be used|locked/i.test(msg)) return new WalletError('lace_locked', msg);
   return new WalletError('claim_failed', msg);
 }
 

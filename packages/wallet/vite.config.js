@@ -42,5 +42,7 @@ export default defineConfig({
   plugins: [serveZk, fakeA],
   server: { port, strictPort: true, host: 'localhost' },
   resolve: { dedupe: ['@midnight-ntwrk/compact-runtime'] },
+  // P6: production build for the container (npm run build:p6). Top-level await in the Midnight WASM packages needs esnext.
+  build: { target: 'esnext', outDir: 'dist', emptyOutDir: true },
   optimizeDeps: { exclude: ['@midnightntwrk/ledger-v9', '@midnightntwrk/onchain-runtime-v4'] },
 });

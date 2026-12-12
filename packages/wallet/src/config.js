@@ -2,14 +2,22 @@
 // here is secret). Two profiles:
 //   dev (default): B's fake A on :5175 and the P1 S7b contract with the THROWAWAY TEST-ONLY keys.
 //   p3 (VITE_PROFILE=p3): A's real SSO and issuer, and the P3 contract with A's real issuer PUBLIC keys pinned.
+//   p6 (VITE_PROFILE=p6): the Docker stack (P6-T01). Same contract and keys as p3, SSO at sso.localhost, hosted mode
+//      (Vouch's relay proves and pays) by default; ?chain=lace at page load switches to Lace.
 import testKeys from '@vouch/credential/fixtures/test-issuer-keys.json';
 import p3 from '@vouch/credential/deployments/preprod-p3.json';
 
 const env = import.meta.env ?? {};
 const list = (s) => String(s).split(',').map((x) => x.trim()).filter(Boolean);
-const profile = env.VITE_PROFILE === 'p3' ? 'p3' : 'dev';
+const profile = ['p3', 'p6'].includes(env.VITE_PROFILE) ? env.VITE_PROFILE : 'dev';
 
-const defaults = profile === 'p3' ? {
+const defaults = profile === 'p6' ? {
+  ssoAllowlist: 'http://sso.localhost:3000,http://localhost:3000',
+  issuerOrigin: 'http://issuer.localhost:3004',
+  contractAddress: p3.contractAddress,
+  keys: p3.issuerPublicKeys,
+  chainMode: 'hosted',
+} : profile === 'p3' ? {
   ssoAllowlist: 'http://localhost:3000',                 // A's P3 SSO (exact origin, SHARED.md §3a)
   issuerOrigin: 'http://issuer.localhost:3004',          // A's P3 issuer
   contractAddress: p3.contractAddress,
@@ -33,4 +41,8 @@ export const config = Object.freeze({
     sms: env.VITE_ISSUER_PK_SMS ? JSON.parse(env.VITE_ISSUER_PK_SMS) : defaults.keys.sms,
   },
   usingTestKeys: profile === 'dev' && !env.VITE_ISSUER_PK_EMAIL,
+  // P6: 'hosted' (relay proves and pays) or 'lace'. Only the p6 profile defaults to hosted.
+  chainMode: (env.VITE_CHAIN_MODE ?? defaults.chainMode ?? 'lace') === 'hosted' ? 'hosted' : 'lace',
+  relayOrigin: env.VITE_RELAY_ORIGIN ?? 'http://relay.localhost:3006',
+  inboxOrigin: env.VITE_INBOX_ORIGIN ?? 'http://inbox.localhost:3005',
 });

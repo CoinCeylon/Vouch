@@ -11,12 +11,13 @@ test('classifyClaimError: contract asserts, Lace rejection, other errors', () =>
   assert.equal(bad.detail, 'bad signature');
   assert.equal(c('User rejected the transaction').code, 'lace_rejected');
   assert.equal(c('Request denied').code, 'lace_rejected');
+  assert.equal(c("Remote API with channel 'midnight-authenticator' was shutdown: object can no longer be used").code, 'lace_locked');
   assert.equal(c('socket hang up').code, 'claim_failed');
   assert.equal(classifyClaimError('plain string').code, 'claim_failed');
 });
 
 test('retryable codes: Lace and network problems yes, contract rejections no', () => {
-  for (const c of ['lace_rejected', 'claim_failed', 'network', 'no_dust']) assert.ok(RETRYABLE.has(c), c);
+  for (const c of ['lace_rejected', 'lace_locked', 'claim_failed', 'network', 'no_dust']) assert.ok(RETRYABLE.has(c), c);
   for (const c of ['claim_rejected', 'claim_deadline', 'already_used', 'expired']) assert.ok(!RETRYABLE.has(c), c);
 });
 

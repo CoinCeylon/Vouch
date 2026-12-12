@@ -1,0 +1,24 @@
+/* Vouch wallet, layout only (P6 S9). Replace colours and type with the Canva design. External file: the CSP has no inline styles for scripts. */
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #1b1b1f; }
+h1 { font-size: 1.4rem; margin: 0; letter-spacing: .02em; }
+.bar { display: flex; justify-content: space-between; align-items: baseline; }
+.muted { color: #666; font-size: .9rem; }
+.steps { display: flex; gap: .4rem; list-style: none; padding: 0; margin: 1rem 0 .5rem; counter-reset: s; }
+.steps li { flex: 1; text-align: center; padding: .35rem 0; border-radius: 6px; background: #eee; color: #777; font-size: .9rem; counter-increment: s; }
+.steps li::before { content: counter(s) " "; font-weight: 700; }
+.steps li.current { background: #3a3ad6; color: #fff; }
+.steps li.done { background: #dff3e4; color: #1d6b33; }
+.steps li.done::before { content: "✓ "; }
+.clock { font-size: .95rem; margin: .25rem 0; }
+.clock.hurry strong { color: #b3261e; }
+.privacy { font-size: .85rem; color: #1d6b33; background: #f1faf3; border-radius: 6px; padding: .35rem .6rem; }
+section { border: 1px solid #ddd; border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
+section[hidden], [hidden] { display: none !important; }
+label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
+button { margin-top: .8rem; padding: .55rem 1rem; font: inherit; border: 0; border-radius: 6px; background: #3a3ad6; color: #fff; cursor: pointer; }
+button.ghost { background: #fff; color: #3a3ad6; border: 1px solid #3a3ad6; }
+button:disabled { background: #aaa; cursor: default; }
+.err { background: #fdecec; border-color: #e6a1a1; } .ok { background: #ebf8ee; border-color: #9fd3ad; } .warnbox { background: #fff6d6; border-color: #e8cf73; }
+#done-detail, #err-detail { word-break: break-all; }
+.note { background: #fff6d6; border: 1px solid #e8cf73; padding: .4rem .6rem; border-radius: 6px; font-size: .85rem; }
