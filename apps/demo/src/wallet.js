@@ -48,17 +48,31 @@ export function createWallet({ origin, ssoOrigin, issuerOrigin, inboxOrigin, sub
   return app;
 }
 
+// Demo inbox: stands in for a real mailbox or phone. P6: GET / lists the latest 20 messages (newest first), titled
+// "Email/SMS (demo inbox)", refreshing itself through an external script (the CSP allows only script-src 'self').
+const esc = (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 export function createInbox(origin) {
   const app = site(origin);
   const messages = new Map();
   expireEntries(messages);
+  app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.get('/inbox.js', (_req, res) => res.sendFile(fileURLToPath(new URL('./inbox-client.js', import.meta.url))));
+  app.get('/', (_req, res) => {
+    const rows = [...messages.values()].filter((m) => m.expires > Date.now()).sort((a, b) => b.at - a.at).slice(0, 20)
+      .map((m) => '<tr><td>' + esc(new Date(m.at).toLocaleTimeString('en-GB')) + '</td><td>' + (m.channel === 'sms' ? 'SMS' : 'Email')
+        + '</td><td>' + esc(m.destination ?? '') + '</td><td><strong>' + esc(m.code) + '</strong></td></tr>').join('');
+    page(res, 'Email/SMS (demo inbox)', '<p>In real life this would arrive in your mailbox or as a text message.</p>'
+      + '<table><thead><tr><th>Time</th><th>Channel</th><th>To</th><th>Code</th></tr></thead><tbody>'
+      + (rows || '<tr><td colspan="4">No messages yet. Send a code from the wallet.</td></tr>') + '</tbody></table>'
+      + '<script src="/inbox.js" defer></script>');
+  });
   app.get('/message/:id', (req, res) => {
     const message = messages.get(req.params.id);
     if (!message || message.expires <= Date.now()) return res.sendStatus(404);
     page(res, 'Local ' + (message.channel === 'email' ? 'email' : 'SMS') + ' inbox',
       '<p>Your one-time code is <strong id="code">' + message.code + '</strong>.</p>');
   });
-  const deliver = ({ id, channel, code, expiresAt }) =>
-    messages.set(id, { channel, code, expires: expiresAt * 1000 });
+  const deliver = ({ id, channel, destination, code, expiresAt }) =>
+    messages.set(id, { channel, destination, code, at: Date.now(), expires: expiresAt * 1000 });
   return { app, deliver };
 }
