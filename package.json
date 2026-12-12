@@ -9,7 +9,8 @@
     "apps/demo",
     "packages/credential",
     "packages/receipt-reader",
-    "packages/wallet"
+    "packages/wallet",
+    "packages/relay"
   ],
   "scripts": {
     "passkey-demo": "npm run build && npm start --workspace @vouch/passkey-demo",
@@ -22,6 +23,17 @@
     "test:contact": "node --test apps/demo/test/*.test.js",
     "test:contact:browser": "npm run build && node apps/demo/test/browser.mjs",
     "p3:sso": "npm run build && node apps/demo/src/p3-sso.js",
-    "p3:issuer": "node apps/demo/src/p3-issuer.js"
+    "p3:issuer": "node apps/demo/src/p3-issuer.js",
+    "stack:init": "node scripts/stack/init.mjs",
+    "stack:preflight": "node scripts/stack/preflight.mjs",
+    "stack:up": "node scripts/stack/up.mjs",
+    "stack:down": "node scripts/stack/down.mjs",
+    "stack:logs": "node scripts/stack/logs.mjs",
+    "stack:check": "node scripts/stack/check.mjs",
+    "stack:register-client": "node scripts/stack/register-client.mjs",
+    "stack:seed-relay": "node scripts/stack/seed-relay.mjs",
+    "relay:spike": "npm run spike --workspace @vouch/relay",
+    "test:p6": "npm test --workspace @vouch/credential && npm test --workspace @vouch/wallet && npm test --workspace @vouch/relay && node --test apps/demo/test/p6-sso.test.js apps/demo/test/p6-issuer.test.js",
+    "stack:smoke": "node scripts/stack/smoke.mjs"
   }
 }

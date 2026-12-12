@@ -1,0 +1,26 @@
+# P6: only what the images need goes into the build context. Never secrets, state or local tooling.
+**/node_modules
+**/dist
+.git
+.github
+.claude
+.agent
+.vscode
+.idea
+docs
+*.md
+!packages/*/README.md
+.env
+.env.*
+*.pem
+*.key
+**/.relay-state
+**/midnight-level-db
+apps/passkey-demo/**
+!apps/passkey-demo/package.json
+contracts/**
+!contracts/managed/vouch-claim/keys/**
+!contracts/managed/vouch-claim/zkir/**
+!contracts/managed/vouch-claim/compiler/**
+**/test/**
+**/spike/**

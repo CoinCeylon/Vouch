@@ -1,0 +1,189 @@
+# Vouch P6: the production shaped demo (docs/specs - Engineer B/P6-T01). Each party is its own container on its own
+# networks with only its own secrets. Start it with the root scripts (they set VOUCH_P6_DIR and the per start token):
+#   npm run stack:init      once: makes the secret files in ~/.config/vouch/p6 (outside the repo)
+#   npm run stack:up        preflight, build, start, wait for health
+#   npm run stack:check     prove the separation (secrets, networks, ports, logs)
+#   npm run stack:down
+# Browser addresses (Chrome): site http://localhost:3001, SSO http://sso.localhost:3000, wallet http://localhost:5173,
+# issuer http://issuer.localhost:3004, demo inbox http://inbox.localhost:3005, relay http://relay.localhost:3006.
+name: vouch
+
+x-node-health: &node-health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 10s
+
+services:
+  # ---------------- Issuer organisation (an outside company in production) ----------------
+  issuer-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: issuer
+      POSTGRES_DB: issuer
+      POSTGRES_PASSWORD_FILE: /run/secrets/issuer_db_password
+    secrets: [issuer_db_password]
+    volumes: [issuer-db-data:/var/lib/postgresql/data]
+    networks: [issuer-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U issuer -d issuer"]
+      <<: *node-health
+
+  issuer:
+    build: { context: ., dockerfile: docker/Dockerfile, target: issuer }
+    image: vouch/issuer:p6
+    environment:
+      PGHOST: issuer-db
+      PGUSER: issuer
+      PGDATABASE: issuer
+      ISSUER_DB_PASSWORD_FILE: /run/secrets/issuer_db_password
+      VOUCH_ISSUER_SK_EMAIL_FILE: /run/secrets/issuer_sk_email
+      VOUCH_ISSUER_SK_SMS_FILE: /run/secrets/issuer_sk_sms
+      ISSUER_OTP_SECRET_FILE: /run/secrets/issuer_otp_secret
+    secrets: [issuer_sk_email, issuer_sk_sms, issuer_otp_secret, issuer_db_password]
+    ports: ["127.0.0.1:3004:3004", "127.0.0.1:3005:3005"]
+    networks: [issuer-edge, issuer-data]
+    depends_on: { issuer-db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      <<: *node-health
+
+  # ---------------- Vouch: SSO, relay (hosted prover + fee sponsor), proof server, wallet ----------------
+  sso-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sso
+      POSTGRES_DB: sso
+      POSTGRES_PASSWORD_FILE: /run/secrets/sso_db_password
+    secrets: [sso_db_password]
+    volumes: [sso-db-data:/var/lib/postgresql/data]
+    networks: [vouch-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sso -d sso"]
+      <<: *node-health
+
+  sso:
+    build: { context: ., dockerfile: docker/Dockerfile, target: sso }
+    image: vouch/sso:p6
+    environment:
+      PGHOST: sso-db
+      PGUSER: sso
+      PGDATABASE: sso
+      SSO_DB_PASSWORD_FILE: /run/secrets/sso_db_password
+      VOUCH_CONFIG_FILE: /run/secrets/sso_config
+      BLOCKFROST_PROJECT_ID_FILE: /run/secrets/blockfrost_project_id
+      VOUCH_INTERNAL_TOKEN_FILE: /run/secrets/relay_internal_token
+      VOUCH_INTERNAL_PORT: "3100"
+      VOUCH_WALLET_ORIGIN: http://localhost:5173
+      CONTACT_GRACE_SECONDS: "600"
+    secrets: [sso_config, sso_db_password, relay_internal_token, blockfrost_project_id]
+    ports: ["127.0.0.1:3000:3000"]
+    networks:
+      vouch-edge: {}
+      vouch-data: {}
+      vouch-internal: {}
+      site-edge:
+        aliases: [sso.localhost] # the site's server reaches the SSO at the same URL the browser uses
+    depends_on: { sso-db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      <<: *node-health
+
+  # One shot: fetches the proof server's public parameters (srs.midnight.network) into a volume, then exits.
+  # The real proof server then starts on the private prover network with no internet access.
+  proof-params:
+    image: midnightntwrk/proof-server:9.0.2
+    command: ["midnight-proof-server & for i in $$(seq 1 600); do (exec 3<>/dev/tcp/127.0.0.1/6300) 2>/dev/null && echo '[proof-params] parameters ready' && exit 0; sleep 1; done; exit 1"]
+    volumes: [proof-params:/var/cache/midnight/zk-params]
+    networks: [params-egress]
+
+  proof-server:
+    image: midnightntwrk/proof-server:9.0.2
+    volumes: [proof-params:/var/cache/midnight/zk-params]
+    networks: [prover]
+    depends_on: { proof-params: { condition: service_completed_successfully } }
+
+  relay:
+    build: { context: ., dockerfile: docker/Dockerfile, target: relay }
+    image: vouch/relay:p6
+    environment:
+      VOUCH_SPONSOR_SEED_FILE: /run/secrets/sponsor_seed
+      VOUCH_SPONSOR_STATE_PASSWORD_FILE: /run/secrets/sponsor_state_password
+      BLOCKFROST_PROJECT_ID_FILE: /run/secrets/blockfrost_project_id
+      RELAY_INTERNAL_TOKEN_FILE: /run/secrets/relay_internal_token
+      SSO_INTERNAL_URL: http://sso:3100
+      PROOF_SERVER_URL: http://proof-server:6300
+      VOUCH_WALLET_ORIGIN: http://localhost:5173
+      RELAY_CLAIM_SECONDS: ${RELAY_CLAIM_SECONDS:-60}
+      RELAY_FEE_ESTIMATE: ${RELAY_FEE_ESTIMATE:-420000000000000}
+      RELAY_MIN_DUST: ${RELAY_MIN_DUST:-2100000000000000}
+    secrets: [sponsor_seed, sponsor_state_password, blockfrost_project_id, relay_internal_token]
+    volumes: [relay-wallet-state:/data]
+    ports: ["127.0.0.1:3006:3006"]
+    networks: [vouch-edge, vouch-internal, prover]
+    depends_on:
+      sso: { condition: service_healthy }
+      proof-server: { condition: service_started }
+    healthcheck: # liveness only: /health answers 200 in every status; readiness is in its JSON
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3006/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  wallet:
+    build: { context: ., dockerfile: docker/Dockerfile, target: wallet }
+    image: vouch/wallet:p6
+    ports: ["127.0.0.1:5173:5173"]
+    networks: [vouch-edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      <<: *node-health
+
+  # ---------------- The website (A's site goes here; the old demo site holds the slot until then) ----------------
+  site:
+    build: { context: ., dockerfile: docker/Dockerfile, target: site }
+    image: vouch/site:p6
+    environment:
+      SITE_CLIENT_ID: demo-site
+      SITE_CLIENT_SECRET_FILE: /run/secrets/site_client_secret
+      SITE_ORIGIN: http://localhost:3001
+      VOUCH_ISSUER: http://sso.localhost:3000
+    secrets: [site_client_secret]
+    ports: ["127.0.0.1:3001:3001"]
+    networks: [site-edge]
+    depends_on: { sso: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:3001,path:'/',headers:{Host:'localhost:3001'}},r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      <<: *node-health
+
+networks:
+  issuer-edge: {}
+  issuer-data: { internal: true }
+  vouch-edge: {}
+  vouch-data: { internal: true }
+  vouch-internal: { internal: true }
+  prover: { internal: true }
+  site-edge: {}
+  params-egress: {} # only the one shot proof-params service
+
+volumes:
+  issuer-db-data: {}
+  sso-db-data: {}
+  relay-wallet-state: {}
+  proof-params: {}
+
+# Files live in ~/.config/vouch/p6 (made by stack:init, never in the repo). Environment values are typed with read -s,
+# or made per start by stack:up (relay_internal_token).
+secrets:
+  issuer_sk_email: { environment: VOUCH_ISSUER_SK_EMAIL }
+  issuer_sk_sms: { environment: VOUCH_ISSUER_SK_SMS }
+  issuer_otp_secret: { file: "${VOUCH_P6_DIR:?run npm run stack:init and use the npm run stack:* scripts}/issuer-otp-secret" }
+  issuer_db_password: { file: "${VOUCH_P6_DIR:?}/issuer-db-password" }
+  sso_db_password: { file: "${VOUCH_P6_DIR:?}/sso-db-password" }
+  sso_config: { file: "${VOUCH_P6_DIR:?}/sso-config.json" }
+  site_client_secret: { file: "${VOUCH_P6_DIR:?}/site-client-secret" }
+  sponsor_seed: { environment: VOUCH_SPONSOR_SEED }
+  sponsor_state_password: { environment: VOUCH_SPONSOR_STATE_PASSWORD }
+  blockfrost_project_id: { environment: BLOCKFROST_PROJECT_ID }
+  relay_internal_token: { environment: RELAY_INTERNAL_TOKEN }
