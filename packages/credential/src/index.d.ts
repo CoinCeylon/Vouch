@@ -48,3 +48,16 @@ export declare function codeToChannel(code: bigint | number): Channel;
 export declare function hexToBytes(h: Hex32, name?: string): Uint8Array;
 export declare function bytesToHex(u8: Uint8Array): Hex32;
 export declare function isHex32(v: unknown): v is Hex32;
+
+// P6: shared claim pre-checks and log masking.
+export declare const MIN_SECONDS_TO_CLAIM: 75;
+export declare class ClaimCheckError extends Error { code: 'bad_credential' | 'expired' | 'too_late'; detail?: string }
+export declare function checkCredential(cred: CredentialV1, opts: { handoff: { channel: Channel; deadline: number }; holderCommitment: Hex32; pinnedKeys: Record<Channel, WirePoint> }): CredentialV1;
+export declare function secondsLeft(handoff: { deadline: number }, now?: () => number): number;
+export declare function assertTimeToClaim(handoff: { deadline: number }, now?: () => number, extraSeconds?: number): void;
+export declare const E164: RegExp;
+export declare function maskEmail(email: string): string;
+export declare function maskPhone(phone: string): string;
+export declare function maskDestination(channel: Channel, destination: string): string;
+export declare function maskHex(hex: string): string;
+export declare function redactConsole(secrets: string[], c?: Console): () => void;
