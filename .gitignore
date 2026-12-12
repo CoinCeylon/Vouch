@@ -42,3 +42,7 @@ Thumbs.db
 # P6: relay sponsor wallet snapshot (encrypted, local runs) and the wallet build
 packages/relay/.relay-state/
 packages/wallet/dist/
+
+# Compiled Figma Make application assets
+/packages/sso/design/compiled.css
+/packages/sso/public/design/

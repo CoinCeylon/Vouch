@@ -29,6 +29,7 @@ const names = new Map(config.clients.map(({ id, name }) => [id, name]));
 const server = await startProvider({
   ...config,
   contact: {
+    designed: true,
     walletOrigin: process.env.VOUCH_WALLET_ORIGIN ?? 'http://localhost:5173', contractAddress, receiptReader,
     clientName: (id) => names.get(id) ?? id,
   },

@@ -1,4 +1,4 @@
-// P6: the old contact demo site alone, as the placeholder relying site until A's site exists (01-sso.md F).
+// Fernpost relying site for the P6 stack.
 // It has only its own client secret, never the SSO config.
 //   SITE_CLIENT_ID (demo-site), SITE_CLIENT_SECRET or _FILE, SITE_ORIGIN (http://localhost:3001),
 //   VOUCH_ISSUER (http://sso.localhost:3000), VOUCH_LISTEN_HOST
@@ -16,7 +16,7 @@ const client = {
 // The SSO may still be starting: retry discovery for up to a minute.
 let app;
 for (let attempt = 1; ; attempt++) {
-  try { app = await createContactDemoApp({ client, issuer, direct: false }); break; } catch (error) {
+  try { app = await createContactDemoApp({ client, issuer, direct: false, designed: true }); break; } catch (error) {
     if (attempt >= 30) throw error;
     console.log(`[site]   waiting for the SSO at ${issuer} (${attempt})`);
     await new Promise((r) => setTimeout(r, 2000));

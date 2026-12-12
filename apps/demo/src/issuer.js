@@ -26,7 +26,7 @@ if (otpHex !== undefined && !/^[0-9a-f]{64,}$/i.test(otpHex)) throw new Error('I
 const otpSecret = otpHex ? Buffer.from(otpHex, 'hex') : randomBytes(32);
 const origin = 'http://issuer.localhost:3004';
 const inboxOrigin = 'http://inbox.localhost:3005';
-const inbox = createInbox(inboxOrigin);
+const inbox = createInbox(inboxOrigin, true);
 const pool = await openIssuerDatabase(await databaseFromEnv(process.env, { urlVar: 'ISSUER_DATABASE_URL', passwordFileVar: 'ISSUER_DB_PASSWORD_FILE' }));
 const cleanup = startIssuerCleanup(pool);
 const servers = [];

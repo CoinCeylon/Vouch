@@ -27,6 +27,11 @@ COPY packages/sdk packages/sdk
 RUN npm run build -w @vouch/sdk
 
 # --- SSO, issuer and the placeholder site share the demo app code; each runs its own command and gets only its own secrets.
+FROM manifests AS design-build
+RUN npm ci -w @vouch/sso --include=dev
+COPY packages/sso/design packages/sso/design
+RUN node packages/sso/design/build.mjs
+
 FROM manifests AS apps
 RUN npm ci --omit=dev -w @vouch/contact-demo
 COPY packages/credential packages/credential
@@ -35,6 +40,7 @@ COPY packages/receipt-reader packages/receipt-reader
 COPY packages/sso packages/sso
 COPY --from=sdk-build /app/packages/sdk/dist packages/sdk/dist
 COPY apps/demo apps/demo
+COPY --from=design-build /app/packages/sso/public/design packages/sso/public/design
 ENV VOUCH_LISTEN_HOST=0.0.0.0
 USER node
 
@@ -72,6 +78,7 @@ COPY packages/wallet packages/wallet
 RUN npm run build:p6 -w @vouch/wallet
 
 FROM base AS wallet
+COPY --from=design-build /app/packages/sso/public/design dist/design
 COPY packages/wallet/serve.js serve.mjs
 COPY --from=wallet-build /app/packages/wallet/dist dist
 COPY contracts/managed/vouch-claim/keys zk/vouch-claim/keys

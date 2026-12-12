@@ -38,7 +38,7 @@ const fakeA = {
 };
 
 export default defineConfig({
-  publicDir: false,
+  publicDir: process.env.VITE_PROFILE === 'p6' ? '../sso/public' : false,
   plugins: [serveZk, fakeA],
   server: { port, strictPort: true, host: 'localhost' },
   resolve: { dedupe: ['@midnight-ntwrk/compact-runtime'] },

@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "passkey-demo": "npm run build && npm start --workspace @vouch/passkey-demo",
-    "build": "npm run build --workspace @vouch/sdk",
+    "build": "npm run build --workspace @vouch/sdk && npm run build:design -w @vouch/sso",
     "sso": "npm start --workspace @vouch/sso",
     "configure-passkey-demo": "node apps/passkey-demo/scripts/configure.js",
     "fake-handoff": "node packages/sso/fixtures/fake-handoff/main.js",

@@ -1,6 +1,6 @@
 import * as oidc from 'openid-client';
 import { createVouchClient } from '@vouch/sdk';
-import { consume, expireEntries, opaque, page, safeError, sameOrigin, site } from '@vouch/sso/http';
+import { designPage, consume, expireEntries, opaque, page, safeError, sameOrigin, site } from '@vouch/sso/http';
 
 const scopes = { email: 'verified_email_control', sms: 'verified_phone_control' };
 
@@ -36,7 +36,7 @@ async function directClient({ issuer, clientId, clientSecret, redirectUri, trans
   };
 }
 
-export async function createContactDemoApp({ client, issuer, direct }) {
+export async function createContactDemoApp({ client, issuer, direct, designed = false }) {
   const redirectUri = new URL(client.redirectUri);
   const origin = redirectUri.origin;
   const app = site(origin, [issuer]);
@@ -59,9 +59,23 @@ export async function createContactDemoApp({ client, issuer, direct }) {
     },
   });
 
+  if (designed) {
+    app.post('/logout', sameOrigin(origin), (req, res) => {
+      const session = consume(sessions, readCookie(req, 'contact_session'));
+      res.clearCookie('contact_session', cookies);
+      res.redirect(303, session?.logoutHint ? oidcClient.logout({ logoutHint: session.logoutHint }).href : '/');
+    });
+    app.get('/signed-out', (_req, res) => res.redirect(303, '/'));
+  }
   app.get('/', (req, res) => {
     const session = sessions.get(readCookie(req, 'contact_session'));
     const result = session?.expires > Date.now() ? session : undefined;
+    if (designed) {
+      const justVerified = Boolean(result?.justVerified);
+      if (result) result.justVerified = false;
+      return designPage(res, 'site', result ? { site:'signedIn', justVerified, subject:result.subject,
+        signedInAs:result.verification === 'sms' ? 'phone' : result.verification || 'signin' } : {});
+    }
     return page(res, direct ? 'Direct OIDC contact demo' : 'SDK contact demo',
       (result ? '<p>Signed in. Pairwise account ID <code>' + result.subject + '</code>.</p>'
         + (result.verification ? '<p id="verification">' + scopes[result.verification] + ': true</p>' : '') : '')
@@ -84,11 +98,12 @@ export async function createContactDemoApp({ client, issuer, direct }) {
       if (!/^[A-Za-z0-9_-]{43}$/.test(result.subject)) throw new Error('Invalid subject');
       sessions.delete(readCookie(req, 'contact_session'));
       const session = opaque();
-      sessions.set(session, { subject: result.subject, verification: result.verification, expires: Date.now() + 3_600_000 });
+      sessions.set(session, { justVerified:true, subject: result.subject, logoutHint: result.logoutHint, verification: result.verification, expires: Date.now() + 3_600_000 });
       res.cookie('contact_session', session, { ...cookies, maxAge: 3_600_000 });
       res.redirect(303, '/');
     } catch (error) {
       const denied = error.error === 'access_denied' || error.code === 'access_denied';
+      if (designed) return designPage(res.status(denied ? 403 : 400), 'site', { site:'failed', failReason:denied ? 'denied' : 'passkey' });
       page(res.status(denied ? 403 : 400), denied ? 'Sign-in denied' : 'Sign-in failed', '<p><a href="/">Return to the app</a></p>');
     }
   });

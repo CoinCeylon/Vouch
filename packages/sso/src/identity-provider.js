@@ -9,7 +9,7 @@ import {
 
 // Cookies are scoped to a host, regardless of port. Use different loopback
 // hostnames so the provider and the reference app keep their cookies separate.
-import { opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
+import { designPage, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
 import { createAdapter } from './postgres.js';
 import { contactClaims, contactScopes, createContactVerification, learnsBlock } from './contact.js';
 
@@ -80,6 +80,12 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
 
   idp.get(interaction, async (req, res) => {
     const { uid, prompt, params } = await details(req, res);
+    if (contact?.designed && ['login','consent',verification?.promptName].includes(prompt.name)) {
+      const client = clients.find(item => item.id === params.client_id);
+      const intent = params.scope?.includes(contactClaims.sms) ? 'phone' : params.scope?.includes(contactClaims.email) ? 'email' : 'signin';
+      return designPage(res,'sso',{origin:prompt.name === 'login' ? 'passkey' : prompt.name === 'consent' ? 'consent' : 'launch',
+        intent, siteOrigin:new URL(client.redirectUri).origin}, client.name);
+    }
     if (verification && prompt.name === verification.promptName) {
       return verification.render(res, params.scope, uid);
     }

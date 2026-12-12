@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { expireEntries, page, sameOrigin, site } from '@vouch/sso/http';
+import { designPage, expireEntries, page, sameOrigin, site } from '@vouch/sso/http';
 
 export function createWallet({ origin, ssoOrigin, issuerOrigin, inboxOrigin, submit }) {
   const app = site(origin);
@@ -51,10 +51,21 @@ export function createWallet({ origin, ssoOrigin, issuerOrigin, inboxOrigin, sub
 // Demo inbox: stands in for a real mailbox or phone. P6: GET / lists the latest 20 messages (newest first), titled
 // "Email/SMS (demo inbox)", refreshing itself through an external script (the CSP allows only script-src 'self').
 const esc = (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-export function createInbox(origin) {
+export function createInbox(origin, designed = false) {
   const app = site(origin);
   const messages = new Map();
   expireEntries(messages);
+  const liveMessages = () => [...messages.entries()].filter(([, m]) => m.expires > Date.now())
+    .sort(([, a], [, b]) => b.at - a.at).slice(0, 20)
+    .map(([id, m]) => ({id, at:m.at, code:m.code, to:m.destination, channel:m.channel === 'sms' ? 'phone' : 'email'}));
+  if (designed) {
+    app.get('/messages', (_req, res) => res.json(liveMessages()));
+    app.get(['/', '/message/:id'], (req, res) => {
+      const challenge = req.params.id || req.query.challenge;
+      if (req.params.id && !(messages.get(challenge)?.expires > Date.now())) return res.sendStatus(404);
+      return designPage(res,'inbox',{messages:liveMessages(), challenge, tabs:challenge ? ['wallet','inbox'] : ['inbox']});
+    });
+  }
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.get('/inbox.js', (_req, res) => res.sendFile(fileURLToPath(new URL('./inbox-client.js', import.meta.url))));
   app.get('/', (_req, res) => {

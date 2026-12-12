@@ -16,7 +16,12 @@ const $ = (id) => document.getElementById(id);
 const SCREENS = ['s-request', 's-code', 's-prove', 's-working', 's-relay', 's-done', 's-error'];
 const STEP_OF = { 's-request': 1, 's-code': 2, 's-prove': 3, 's-working': 3, 's-relay': 3, 's-done': 4 };
 let step = 1;
+let design;
+function view(values) { design?.update(values); }
 function show(id) {
+  const screens = { 's-request':'contact', 's-code':'code', 's-prove':mode==='lace'?'lace':'ready',
+    's-working':'proving','s-done':'success','s-error':'recovery','s-relay':'recovery' };
+  view({wallet:screens[id]});
   SCREENS.forEach((s) => { $(s).hidden = s !== id; });
   if (STEP_OF[id]) step = STEP_OF[id];
   for (const li of $('steps').children) {
@@ -42,6 +47,8 @@ function setMode(m) {
 function forget() { if (req) { req.secrets = null; req.credential = null; } }
 function fail(e, { retry } = {}) {
   const we = e instanceof WalletError ? e : new WalletError('claim_failed', String(e?.message ?? e));
+  view({recovery: we.code==='expired' ? 'expired' : we.code==='network' ? 'network' : 'unavailable',
+    errorMessage:we.message, canRetry:Boolean(retry), canProve:Boolean(retry && req?.credential)});
   console.error('[vouch-wallet]', we.code, we.detail ?? '');
   $('err-msg').textContent = we.message;
   $('err-detail').textContent = we.detail !== undefined ? `Details: ${we.code} (${we.detail})` : `Details: ${we.code}`;
@@ -72,6 +79,7 @@ async function start() {
     fail(new WalletError('bad_config', `no contract address for profile ${config.profile}`));
     return;
   }
+  if (!location.hash && design) { fail(new WalletError('bad_link')); return; }
   if (!location.hash) { status('Open this wallet from a site that uses Vouch.'); return; }
   try {
     const link = parseHandoffFragment(location.hash, config.ssoAllowlist);
@@ -79,6 +87,7 @@ async function start() {
     status('Reading the sign-in request…');
     const handoff = await fetchHandoff(link);
     req = { link, handoff, secrets: newRequestSecrets(handoff) };
+    view({requestLabel:handoff.nonce.slice(0,8),deadline:handoff.deadline*1000, intent:handoff.channel==='sms'?'phone':'email'});
     const phone = handoff.channel === 'sms';
     $('req-title').textContent = `${new URL(handoff.ssoOrigin).host} asks you to prove you control ${phone ? 'a phone number' : 'an email address'}.`;
     $('dest-label').textContent = phone ? 'Phone number' : 'Email address';
@@ -97,9 +106,13 @@ async function sendCode() {
   try {
     req.challengeId = await requestCode(config.issuerOrigin, req.handoff.channel, $('dest').value.trim(), req.secrets.holderCommitment);
     if (config.profile === 'p6') { $('inbox-link').href = config.inboxOrigin; $('inbox-line').hidden = false; }
+    view({contactState:'idle', codeState:'idle', code:''});
     status('Enter the code.');
     show('s-code'); $('code').focus();
   } catch (e) {
+    if (design && ['bad_destination','bad_phone','issuer_error','network','rate_limited'].includes(e.code)) {
+      view({wallet:'contact',contactState:['bad_destination','bad_phone'].includes(e.code)?'invalid':'failed'}); return;
+    }
     if (['bad_destination', 'bad_phone', 'network', 'issuer_error', 'rate_limited'].includes(e.code)) fail(e, { retry: () => show('s-request') });
     else fail(e);
   }
@@ -110,16 +123,19 @@ async function verify() {
     const cred = await verifyCode(config.issuerOrigin, req.challengeId, $('code').value);
     req.credential = checkCredential(cred, { handoff: req.handoff, holderCommitment: req.secrets.holderCommitment, pinnedKeys: config.pinnedKeys });
     $('dest').value = ''; $('code').value = '';
+    view({email:'',phone:'',code:'',codeState:'idle'});
     status('Make the proof.');
     show('s-prove');
   } catch (e) {
     // The code screen has a 'New code' button, so retrying the code entry covers both wrong and expired codes.
+    if (design && e.code==='code_rejected') { view({wallet:'code',codeState:'incorrect',code:''}); return; }
     if (['code_rejected', 'network', 'issuer_error'].includes(e.code)) { fail(e, { retry: () => { $('code').value = ''; show('s-code'); } }); return; }
     fail(e);
   }
 }
 
 function showDone(text) {
+  view({transaction:text,laceKey:'',laceConnecting:false});
   $('bf').value = '';
   forget(); clearInterval(timer);
   $('done-detail').textContent = text;
@@ -138,6 +154,7 @@ async function ensureRegistered() {
 }
 
 function relayDown(message) {
+  view({recovery:'unavailable',canRetry:true,canProve:true,errorMessage:message});
   $('relay-msg').textContent = message ?? new WalletError('relay_not_ready').message;
   status(''); // the relay box has its own title
   show('s-relay');
@@ -148,13 +165,14 @@ async function proveHosted() {
     assertTimeToClaim(req.handoff);
     working('Checking Vouch\'s prover…');
     const h = await relayHealth(config.relayOrigin);
-    if (h.status !== 'ready') { relayDown(); return; }
+    if (h.status !== 'ready') { relayDown(); if (h.status === 'syncing') view({recovery:'syncing'}); return; }
     await ensureRegistered();
     const t0 = Date.now();
     working('Sending your proof request…');
     const out = await claimViaRelay({ relayOrigin: config.relayOrigin }, {
       handoff: req.handoff, expectedReceipt: req.secrets.expectedReceipt, walletSecret: req.secrets.walletSecret, credential: req.credential,
     }, (phase, d) => {
+      view({proof:({queued:'queue',proving:'creating',submitting:'submitting'})[phase], queuePos:d?.position ?? 1});
       if (phase === 'queued') working(d?.position > 1 ? `In line, position ${d.position}` : 'Next in line…', 'Vouch\'s prover runs one proof at a time.');
       else if (phase === 'proving') working('Building your proof', 'About 30 seconds.');
       else if (phase === 'submitting') working('Sending to Midnight', 'Waiting for the next block, about 20 seconds.');
@@ -209,4 +227,35 @@ $('use-lace').onclick = (ev) => { ev.preventDefault(); switchToLace(); };
 $('relay-retry').onclick = () => busy($('relay-retry'), prove);
 $('relay-lace').onclick = switchToLace;
 window.addEventListener('hashchange', () => location.reload()); // a new handoff link always starts fresh
+async function mountDesign() {
+  const original = document.createElement('div');
+  original.hidden = true;
+  original.append(...document.body.childNodes);
+  document.body.append(original);
+  for (const sheet of document.styleSheets) sheet.disabled = true;
+  const root = document.createElement('div');
+  root.id = 'design'; root.dataset.surface = 'wallet';
+  document.body.append(root);
+  const css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = '/design/app.css'; document.head.append(css);
+  await import(/* @vite-ignore */ '/design/app.js');
+  design = window.vouchWalletView;
+  const send = () => {
+    const s = design.state();
+    if (!req?.secrets || $('send').disabled) return;
+    $('dest').value = s.intent === 'phone' ? s.country + s.phone.replace(/[^0-9]/g,'') : s.email;
+    view({contactState:'sending'}); $('send').click();
+  };
+  Object.assign(design.actions,{
+    sendCode:send, newCode:send, changeContact:()=>show('s-request'),
+    verifyCode:()=>{ if (!req?.challengeId || $('verify').disabled) return;
+      $('code').value=design.state().code; view({codeState:'verifying'}); $('verify').click(); },
+    openInbox:()=>{const url=new URL(config.inboxOrigin); url.searchParams.set('challenge',req.challengeId); window.open(url,'_blank','noopener');},
+    submitProof:()=>{if (!$('s-error').hidden) { $('retry').click(); return; }
+      view({proof:'queue',queuePos:1}); $('prove').click();},
+    useLace:switchToLace, backFromLace:()=>{setMode('hosted');show('s-prove');},
+    connectLace:()=>{ $('bf').value=design.state().laceKey; view({proof:'creating'}); $('prove').click(); },
+  });
+}
+if (config.profile === 'p6') await mountDesign();
 start();

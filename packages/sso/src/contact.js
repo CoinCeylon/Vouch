@@ -78,7 +78,7 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
 
   async function requestForInteraction(uid, session, params, channel) {
     const { rows: [row] } = await pool.query(
-      `SELECT receipt, grant_id, deadline <= extract(epoch from now()) AS expired,
+      `SELECT receipt, grant_id, deadline, deadline <= extract(epoch from now()) AS expired,
               deadline + $6 > extract(epoch from now()) AS in_grace
        FROM vouch_contact_requests WHERE interaction_id = $1 AND account_id = $2
        AND session_uid = $3 AND client_id = $4 AND channel = $5`,
@@ -184,7 +184,7 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
       if (!row) return res.json({ state: 'waiting' });
       if (row.expired && !(row.receipt && row.in_grace)) return res.json({ state: 'expired' });
       if (row.grant_id) return res.json({ state: 'ready' });
-      if (!row.receipt) return res.json({ state: 'waiting' });
+      if (!row.receipt) return res.json({ state: 'waiting', ...(req.query.clock === '1' && {deadline:Number(row.deadline)}) });
       const result = await readReceipt(uid, row.receipt, channel);
       if (result?.status === 'finalized') return res.json({ state: 'ready' });
       res.json({ state: row.expired ? 'expired' : 'waiting' });
