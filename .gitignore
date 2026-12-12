@@ -8,8 +8,9 @@ node_modules/
 *.pem
 *.key
 
-# Claude Code local settings
-.claude/settings.local.json
+# Claude Code: local settings, skills, agents and the skills lock (nothing Claude-local is committed)
+.claude/
+skills-lock.json
 
 # Build output
 dist/
@@ -37,3 +38,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# P6: relay sponsor wallet snapshot (encrypted, local runs) and the wallet build
+packages/relay/.relay-state/
+packages/wallet/dist/
