@@ -32,6 +32,8 @@ export const SITE =
   document.getElementById('design')?.dataset.client || 'Fernpost'
 
 export type S = {
+  logoutState?: 'confirm' | 'complete' | 'kept'
+  logoutClient?: string
   intent: Intent
   domainVerification?: boolean
   returning: boolean

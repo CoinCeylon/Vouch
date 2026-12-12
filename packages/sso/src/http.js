@@ -56,8 +56,12 @@ export function safeError(_error, _req, res, next) {
 }
 
 export function designPage(res, surface, state, client = 'Fernpost') {
-  const title = {site:'Fernpost', wallet:'Vouch Wallet', sso:'Vouch', inbox:'Email/SMS (demo inbox)'}[surface];
+  return res.type('html').send(designDocument(surface, state, client));
+}
+
+export function designDocument(surface, state, client = 'Fernpost', providerForm = '') {
+  const title = {site:'Fernpost', wallet:'Vouch Wallet', sso:'Vouch', logout:'Sign out of Vouch', inbox:'Email/SMS (demo inbox)'}[surface];
   const data = encodeURIComponent(JSON.stringify(state));
   const name = String(client).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
-  return res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/design/favicon.png"><link rel="stylesheet" href="/design/app.css"></head><body><div id="design" data-surface="${surface}" data-client="${name}" data-state="${data}"></div>${surface==='sso'?'<script src="/webauthn.js"></script>':''}<script type="module" src="/design/app.js"></script></body></html>`);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/design/favicon.png"><link rel="stylesheet" href="/design/app.css"></head><body>${providerForm}<div id="design" data-surface="${surface}" data-client="${name}" data-state="${data}"></div>${surface==='sso'?'<script src="/webauthn.js"></script>':''}<script type="module" src="/design/app.js"></script></body></html>`;
 }

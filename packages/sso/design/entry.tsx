@@ -4,6 +4,7 @@ import Site from './proto/Site'
 import Wallet from './proto/Wallet'
 import Inbox from './proto/Inbox'
 import VouchAuth from './proto/VouchAuth'
+import Logout from './proto/Logout'
 import { Context } from './proto/state'
 import './compiled.css'
 
@@ -164,6 +165,7 @@ function View() {
   const Component = {
     site: Site,
     sso: VouchAuth,
+    logout: Logout,
     wallet: Wallet,
     inbox: Inbox,
   }[surface]

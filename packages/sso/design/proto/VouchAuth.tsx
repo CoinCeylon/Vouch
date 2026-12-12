@@ -2,23 +2,23 @@ import type { ReactNode } from 'react'
 import { useProto, intentCopy, fmtClock, SITE } from './state'
 import { Btn, Callout, Details, Icon, SiteChip, StatusIcon, VouchWordmark, type IconName } from './ui'
 
-export function VouchShell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+export function VouchShell({ children, wide, signingOut = false }: { children: ReactNode; wide?: boolean; signingOut?: boolean }) {
   const { s } = useProto()
   const label = s.intent === 'signin' ? 'Signing in to' : 'Verifying for'
   return (
     <div className="flex min-h-dvh flex-col bg-vouch-mist bg-[radial-gradient(60rem_30rem_at_50%_-10%,rgba(75,59,240,.10),transparent)]">
       <header className="flex items-center justify-between gap-3 px-5 py-4 @3xl:px-8">
         <VouchWordmark />
-        <span className="inline-flex items-center gap-2 text-[13px] text-vouch-ink/55">
+        {!signingOut && <span className="inline-flex items-center gap-2 text-[13px] text-vouch-ink/55">
           <span className="hidden @md:inline">{label}</span>
           <SiteChip label={SITE} />
-        </span>
+        </span>}
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pb-10 pt-2 @md:items-center @md:pt-0">
         <div className={`w-full ${wide ? 'max-w-[520px]' : 'max-w-[440px]'}`}>{children}</div>
       </main>
       <footer className="flex items-center justify-center gap-1.5 px-5 pb-5 text-[12px] text-vouch-ink/45">
-        <Icon name="lock" className="size-3" /> Vouch never shares your email or phone number with {SITE}.
+        <Icon name="lock" className="size-3" /> {signingOut ? 'Your passkey stays on your device or password manager.' : `Vouch never shares your email or phone number with ${SITE}.`}
       </footer>
     </div>
   )

@@ -9,7 +9,7 @@ import {
 
 // Cookies are scoped to a host, regardless of port. Use different loopback
 // hostnames so the provider and the reference app keep their cookies separate.
-import { designPage, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
+import { designDocument, designPage, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
 import { createAdapter } from './postgres.js';
 import { contactClaims, createContactVerification, learnsBlock, verificationFor } from './contact.js';
 
@@ -38,7 +38,20 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
       conformIdTokenClaims: false,
     }),
     pkce: { required: () => true },
-    features: { devInteractions: { enabled: false }, rpInitiatedLogout: { enabled: true } },
+    features: { devInteractions: { enabled: false }, rpInitiatedLogout: {
+      enabled: true,
+      async logoutSource(ctx, form) {
+        ctx.type = 'html';
+        ctx.body = designDocument('logout', { logoutState: 'confirm', intent: 'signin',
+          logoutClient: ctx.oidc.client?.clientName ?? ctx.oidc.client?.clientId },
+        'Vouch', form);
+      },
+      async postLogoutSuccessSource(ctx) {
+        ctx.type = 'html';
+        ctx.body = designDocument('logout', { logoutState: ctx.oidc.client ? 'kept' : 'complete',
+          intent: 'signin' }, 'Vouch');
+      },
+    } },
     interactions: { url: (_ctx, { uid }) => '/interaction/' + uid, ...(verification && { policy: verification.policy }) },
     async findAccount(_ctx, accountId, token) {
       const { rowCount } = await pool.query('SELECT 1 FROM vouch_accounts WHERE id = $1', [accountId]);
