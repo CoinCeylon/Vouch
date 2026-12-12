@@ -10,15 +10,15 @@ Sources: [docs/plan/sso-implementation-split.md](docs/plan/sso-implementation-sp
 
 | Engineer | Tool | Instructions file | Owns |
 | --- | --- | --- | --- |
-| **A** | Codex | `AGENTS.md` | `packages/sso/`, `packages/sdk/`, `packages/issuer/`, `apps/demo/`, root workspace (`package.json`, lockfile, root tooling config), `AGENTS.md` |
-| **B** | Claude Code | `CLAUDE.md` | `packages/credential/`, `packages/wallet/`, `packages/receipt-reader/`, `contracts/`, `docs/specs - Engineer B/`, `CLAUDE.md` |
+| **A** | Codex | `AGENTS.md` | `AGENTS.md` |
+| **B** | Claude Code | `CLAUDE.md` | All code: `packages/` (all packages), `apps/`, `contracts/`, the root workspace (`package.json`, lockfile, root tooling config such as Docker Compose), `docs/specs - Engineer B/`, `CLAUDE.md` |
+
+**Handover (2026-12-11):** A agreed that B builds everything from now on, with Dockerized containers as the end product. A's former folders (`packages/sso/`, `packages/sdk/`, `packages/issuer/`, `apps/demo/`, `apps/passkey-demo/`, the root workspace) now belong to B. A keeps `AGENTS.md`.
 
 Shared and edited by both: `SHARED.md` (only under the change rule in §6), `.agent/`, `README.md`, `.gitignore`, `.env.example`.
 Nobody edits `LICENSE` (Apache 2.0) or `docs/plan/`.
 
-To change something in the other engineer's folder, ask them. Do not edit it yourself.
-
-Each package's own `package.json` belongs to its owner. A owns the root workspace config (root `package.json`, workspace list, lockfile); B asks A to register new packages.
+Each package's own `package.json` belongs to its owner. B owns the root workspace config (root `package.json`, workspace list, lockfile) and registers new packages.
 
 ---
 

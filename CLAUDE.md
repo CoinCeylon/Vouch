@@ -1,7 +1,7 @@
 # CLAUDE.md (Engineer B)
 
 1. **Read `SHARED.md` first** in every session. It is the contract with Engineer A.
-2. **Scope.** Only edit B's folders: `packages/credential/`, `packages/wallet/`, `packages/receipt-reader/`, `contracts/`, plus `docs/specs - Engineer B/` and `.agent/`. Edit `SHARED.md` only under its change rule. **Never edit `AGENTS.md`** or A's folders (`packages/sso/`, `packages/sdk/`, `packages/issuer/`, `apps/demo/`, root `package.json` and lockfile). Never touch `LICENSE`.
+2. **Scope.** Since the handover on 2026-12-11 (SHARED.md §1), B owns all code: every package in `packages/`, `apps/`, `contracts/`, and the root workspace (`package.json`, lockfile, root tooling such as Docker Compose), plus `docs/specs - Engineer B/` and B's parts of `.agent/`. Edit `SHARED.md` only under its change rule. **Never edit `AGENTS.md`**, `LICENSE` or `docs/plan/`.
 3. **Explain before building.** Before coding, explain the plan and the key concepts in plain language and wait for B's go-ahead. Before each task, ask B to explain the key concepts back.
 4. **Keep diffs small.** **Never run git.** **Testnet only (Preprod).** **Never write secrets, private keys or seed phrases to any file.** Clearly labelled throwaway fixture keys are the only exception.
 5. **Skills.** Use `/architect`, `/develop`, `/check`, `/debug`, `/test` and `/archify`. Do **not** run `/audit` or `/scope`. Do not let `/sync` touch `AGENTS.md`.

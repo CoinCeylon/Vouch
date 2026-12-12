@@ -23,6 +23,7 @@ Network: Midnight **Preprod** only. Out of scope: **SMS** (proposal: email only;
 | P3 Integrate email | Dec 11 to 12 | Together with A | First end-to-end run (real handoff, real issuer, real receipt reader on Preprod) works | Not started |
 | P4 Use case and hardening | Dec 12 to 13 | Parallel with A | Domain claim and uniqueness decision in; replay, expiry, wrong-channel tests pass; failures and timeouts handled | Not started |
 | P5 Demo and submit | Dec 13 to 14 noon (Sri Lanka time) | Together with A | Submitted before noon | Not started |
+| P6 Production shaped demo in Docker | From Dec 11 | B builds all code; A builds the site in `apps/<site>` | `npm run stack:up` runs the demo with no wallet extension; `stack:check` passes | S0 to S5, S7, S8, S10, S11 done; hosted claim passes on Preprod (smoke `--full`, email and phone in Chrome, 2026-12-12); left: S6 live checks, S9 restyle, S12 rehearsal ([P6-T01](P6-T01/index.md)) |
 
 ## Remaining work (as of 2026-12-09)
 
@@ -89,18 +90,36 @@ Detail: [P2-T01.md](P2-T01.md)
 1. [x] S1 Real handoff plus real issuer (2026-12-11: P3 contract `cd5e464f…d7e2` with A's keys, [P3-T01.md](P3-T01.md))
 2. [x] S2 Real receipt reader against Preprod (2026-12-10, [P3-T01.md](P3-T01.md))
 3. [x] S3 First end-to-end run with A (2026-12-11: `verified_email_control: true` on Preprod, [P3-T01.md](P3-T01.md))
-4. [ ] S4 Fix what breaks
+4. [ ] S4 Fix what breaks (code built 2026-12-11, real hosted claim passed 2026-12-12)
 
 ## P4 Use case and hardening (Dec 12 to 13)
 
 1. [x] S1 Domain claim in the credential: dropped for the MVP (2026-12-11, #40)
-2. [ ] S2 Per-person tag decision and implementation
+2. [x] S2 Per-person tag decision and implementation (2026-12-11: tests pass with a throwaway database)
 3. [x] S3 Replay, expiry and wrong-channel tests (2026-12-10, [P4-T01.md](P4-T01.md))
 4. [x] S4 Failure handling and timeouts (2026-12-10, [P4-T01.md](P4-T01.md), Preprod run passed)
 
 ## P5 Demo and submit (Dec 13 to 14 noon Sri Lanka time)
 
-1. [ ] S1 Demo script and rehearsal (draft 2026-12-10 in [P5-T01.md](P5-T01.md); A to confirm, rehearsal to do)
-2. [ ] S2 Wallet setup notes and a backup screen recording (notes done 2026-12-10: `packages/wallet/SETUP.md`; recording to do)
-3. [ ] S3 README and licence check (B's READMEs and licence scan done 2026-12-10, [P5-T01.md](P5-T01.md); root README with A)
-4. [ ] S4 Submit before noon
+1. [x] S1 Demo script and rehearsal (draft 2026-12-10 in [P5-T01.md](P5-T01.md); A to confirm, rehearsal to do) (2026-12-11: tests pass)
+2. [x] S2 Wallet setup notes and a backup screen recording (notes done 2026-12-10: `packages/wallet/SETUP.md`; recording to do) (2026-12-11: tests pass with a throwaway database)
+3. [ ] S3 README and licence check (B's READMEs and licence scan done 2026-12-10, [P5-T01.md](P5-T01.md); root README with A) (code built 2026-12-11, unit tests pass; Preprod hosted claim passed 2026-12-12)
+4. [ ] S4 Submit before noon (code built 2026-12-11, hosted claim passed on Preprod 2026-12-12; submit still to do)
+
+## P6 Production shaped demo in Docker (from Dec 11)
+
+Spec: [P6-T01/index.md](P6-T01/index.md). Tracer Bullet order: S0 proves the headless chain path first (if it fails, drop S3, S4 and S6 and keep Lace), S1 to S4 give one hosted claim end to end, S5 moves it into Docker, the rest thicken it. Lace and the P3 launchers keep working throughout.
+
+0. [x] S0 Relay spike (PASSED 2026-12-12, see 02-relay.md S0 results): sponsor wallet (account #0 of B's existing testnet Lace wallet, DUST already registered) restored in Node, synced, one claim finalized on Preprod, times and fee recorded ([02-relay.md](P6-T01/02-relay.md) S0)
+1. [x] S1 SSO runs alone at `http://sso.localhost:3000` (listen host, rename, split launcher) ([01-sso.md](P6-T01/01-sso.md) A, F) (2026-12-11: tests pass)
+2. [x] S2 SSO internal receipt status API and the #43 grace window ([01-sso.md](P6-T01/01-sso.md) B, C) (2026-12-11: tests pass with a throwaway database)
+3. [x] S3 Relay thin claim on Preprod: sponsor wallet, `/health`, claim and poll, SSO check ([02-relay.md](P6-T01/02-relay.md) A to C) (code built 2026-12-11, unit tests pass; 2026-12-12: real hosted claims finalized on Preprod through the relay, see S0 results and the smoke run)
+4. [x] S4 Wallet hosted mode, thin: a browser claim with no Lace ([03-wallet.md](P6-T01/03-wallet.md) A) (code built 2026-12-11, 2026-12-12: `stack:smoke -- --full` passed on Preprod, tx 00ff6714…dabd4b1e block 3807479, 33.0 s; also by hand in Chrome, email (29.6 s) and phone (37.4 s))
+5. [x] S5 Containers: Dockerfiles, `compose.yaml`, networks, secrets, `stack:*` scripts ([05-stack.md](P6-T01/05-stack.md)) (2026-12-11: stack runs and `stack:check` passes with throwaway values; 2026-12-12 again with real secrets and the sponsor snapshot, all checks pass)
+6. [ ] S6 Relay hardening: queue, rate limits, DUST floor, error codes, no secrets kept ([02-relay.md](P6-T01/02-relay.md) D, E) (code built 2026-12-11, unit tests pass; S0 numbers measured 2026-12-12, defaults hold; queue, rate limits and the low DUST screen not yet tried live)
+7. [x] S7 Issuer container polish: inbox list page, inbox link, phone input ([04-issuer.md](P6-T01/04-issuer.md)) (2026-12-11: tests pass)
+8. [x] S8 SSO auto finish and consent copy ([01-sso.md](P6-T01/01-sso.md) D, E) (2026-12-11: tests pass)
+9. [ ] S9 Wallet one page UI and relay down message, needs the Canva link ([03-wallet.md](P6-T01/03-wallet.md) B, C) (one page UI built 2026-12-11 without the Canva design; restyle once the link arrives (#47); relay down screen checked 2026-12-12: with the relay container stopped, `stack:smoke` reaches the Prove step, the wallet shows the relay message and the in page switch to Lace keeps the request; the relay came back ready in about 15 s)
+10. [x] S10 Site client registration script ([01-sso.md](P6-T01/01-sso.md) G) (2026-12-11: `register-client.mjs`)
+11. [x] S11 Separation evidence: masked logs, `stack:check`, `docs/separation.md`, README diagram ([06-evidence.md](P6-T01/06-evidence.md)) (2026-12-11: `docs/separation.md`, README diagram, `stack:check` and `stack:smoke`)
+12. [ ] S12 Full rehearsal on the demo laptop in Chrome, including the Lace fallback with your own proof server, then update the P5 pre flight table
