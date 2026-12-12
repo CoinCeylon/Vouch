@@ -21,7 +21,7 @@ function Shell({ children }: { children: ReactNode }) {
   const showTimer = s.wallet !== 'success' && !(s.wallet === 'recovery' && s.recovery === 'expired')
   const c = intentCopy[s.intent]
   return (
-    <div className="flex min-h-full flex-col bg-[#F6F5FA]">
+    <div className="flex min-h-dvh flex-col bg-[#F6F5FA]">
       <header className="bg-vouch-ink text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-3.5">
           <VouchWordmark sub="Wallet" dark />
@@ -71,7 +71,8 @@ function Contact() {
   const { s, a } = useProto()
   const phone = s.intent === 'phone'
   const country = countries.find((c) => c.code === s.country) ?? countries[0]
-  const invalid = s.contactState === 'invalid'
+  const domainDenied = s.contactState === 'domain_denied'
+  const invalid = domainDenied || s.contactState === 'invalid'
   const sending = s.contactState === 'sending'
   return (
     <Panel>
@@ -121,13 +122,13 @@ function Contact() {
           />
         </div>
         <p id="contact-help" className={`mt-2 text-[13px] ${invalid ? 'text-rose-600' : 'text-vouch-ink/50'}`} role={invalid ? 'alert' : undefined}>
-          {invalid
+          {domainDenied ? 'Use an email address from an approved domain.' : invalid
             ? phone
               ? `Enter a mobile number without the country code, like ${country.ex}.`
               : 'That doesn’t look like an email address. Check for a missing @ or domain.'
             : phone
               ? `Example for ${country.name}: ${country.code} ${country.ex}`
-              : 'Use any address you can open right now.'}
+              : s.intent === 'email_domain' ? 'Use an address accepted by the Domain Policy Issuer.' : 'Use an address you can open right now.'}
         </p>
 
         {s.contactState === 'failed' && (
@@ -137,7 +138,7 @@ function Contact() {
         )}
 
         <Callout tone="private" className="mt-5" icon="lock" title={`Goes only to the issuer, not ${SITE}`}>
-          Relay Issuer uses your {phone ? 'number' : 'address'} to send the code and issue a credential. {SITE} only learns that the check passed.
+          {s.intent === 'email_domain' ? 'Domain Policy Issuer' : 'Relay Issuer'} uses your {phone ? 'number' : 'address'} to send the code and issue a credential. {SITE} only learns that the check passed.
         </Callout>
 
         <Btn type="submit" full size="lg" className="mt-6" loading={sending}>
@@ -229,7 +230,7 @@ function Code() {
       <Title
         sub={
           <>
-            Relay Issuer sent a {phone ? 'text' : 'message'} to <strong className="font-semibold text-vouch-ink">{contactOf(s)}</strong>.{' '}
+            {s.intent === 'email_domain' ? 'Domain Policy Issuer' : 'Relay Issuer'} sent a {phone ? 'text' : 'message'} to <strong className="font-semibold text-vouch-ink">{contactOf(s)}</strong>.{' '}
             <button onClick={a.changeContact} className="font-medium text-vouch underline-offset-2 hover:underline">Change</button>
           </>
         }

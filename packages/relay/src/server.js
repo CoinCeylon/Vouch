@@ -14,7 +14,7 @@ redactConsole([cfg.blockfrost, cfg.seedText, cfg.statePassword, cfg.internalToke
 const { startChain } = await import('./chain.js'); // loaded after the console is masked
 const chain = await startChain(cfg);
 const relay = createRelay({
-  chain, sso: createSsoClient({ url: cfg.ssoInternalUrl, token: cfg.internalToken }), pinnedKeys: cfg.pinnedKeys, claimSeconds: cfg.claimSeconds,
+  chain, sso: createSsoClient({ url: cfg.ssoInternalUrl, token: cfg.internalToken }), pinnedKeys: cfg.pinnedKeys, domainIssuer: cfg.domainIssuer, claimSeconds: cfg.claimSeconds,
 });
 const server = createServer(createRelayApp({ relay, host: cfg.host, walletOrigin: cfg.walletOrigin }));
 server.listen(cfg.port, process.env.VOUCH_LISTEN_HOST ?? '127.0.0.1', () =>

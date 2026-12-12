@@ -1,6 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RETRYABLE, classifyClaimError, requestCode } from '../src/flow.js';
+import { RETRYABLE, classifyClaimError, fetchHandoff, requestCode } from '../src/flow.js';
+
+test('wallet preserves the domain issuer route and rejects unknown routes', async () => {
+  const link = { token: 'test-token', ssoOrigin: 'http://sso.localhost:3000' };
+  const handoff = { version: 1, handoffToken: link.token, channel: 'email', ssoOrigin: link.ssoOrigin,
+    nonce: 'ab'.repeat(32), deadline: 120, issuerId: 'domain-policy' };
+  const fetch = async () => Response.json(handoff);
+  assert.equal((await fetchHandoff(link, { fetch, now: () => 0 })).issuerId, 'domain-policy');
+  handoff.channel = 'sms';
+  await assert.rejects(fetchHandoff(link, { fetch, now: () => 0 }), { code: 'handoff_bad' });
+  handoff.channel = 'email';
+  handoff.issuerId = 'different';
+  await assert.rejects(fetchHandoff(link, { fetch, now: () => 0 }), { code: 'handoff_bad' });
+  await assert.rejects(requestCode('http://domain-issuer.localhost:3007', 'email', 'a@example.test', 'ab'.repeat(32), {
+    fetch: async () => Response.json({ error: 'domain_not_allowed' }, { status: 400 }),
+  }), { code: 'domain_not_allowed' });
+});
 
 test('classifyClaimError: contract asserts, Lace rejection, other errors', () => {
   const c = (m) => classifyClaimError(new Error(m));

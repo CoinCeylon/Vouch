@@ -23,6 +23,8 @@ export const MESSAGES = {
   expired: 'Time is up for this sign-in request. Go back to the site and start again.',
   too_late: 'There is not enough time left to make the proof before the request expires. Go back and start again.',
   network: 'Could not reach the service. Check your connection and try again.',
+  domain_not_allowed: 'Use an email address from an approved domain.',
+  domain_config: 'The Domain Policy Issuer is unavailable for this request.',
   bad_destination: 'Enter a valid email address.',
   bad_phone: 'Enter a valid phone number with its country code, for example +94 77 123 4567.',
   issuer_error: 'The verification service had a problem. Try again.',
@@ -79,7 +81,9 @@ export async function fetchHandoff({ token, ssoOrigin }, { fetch: f = fetch, now
     && isHex32(r.nonce) && Number.isSafeInteger(r.deadline) && r.ssoOrigin === ssoOrigin;
   if (!ok) throw new WalletError('handoff_bad');
   if (r.deadline <= now()) throw new WalletError('expired');
-  return { version: 1, handoffToken: r.handoffToken, channel: r.channel, nonce: r.nonce, deadline: r.deadline, ssoOrigin: r.ssoOrigin };
+  if (r.issuerId !== undefined && r.issuerId !== 'contact-otp' &&
+      !(r.issuerId === 'domain-policy' && r.channel === 'email')) throw new WalletError('handoff_bad');
+  return { ...(r.issuerId && { issuerId: r.issuerId }), version: 1, handoffToken: r.handoffToken, channel: r.channel, nonce: r.nonce, deadline: r.deadline, ssoOrigin: r.ssoOrigin };
 }
 
 // 3. Fresh secret per request (never leaves the wallet) and the two values derived from it.
@@ -95,7 +99,10 @@ export async function requestCode(issuerOrigin, channel, destination, holderComm
   if (channel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination ?? '')) throw new WalletError(badCode);
   if (channel === 'sms' && !E164.test(destination ?? '')) throw new WalletError(badCode);
   const res = await call(f, `${issuerOrigin}/v1/challenges`, json({ channel, destination, holderCommitment }), timeoutMs);
-  if (res.status === 400) throw new WalletError(badCode);
+  if (res.status === 400) {
+    const body = await res.json().catch(() => undefined);
+    throw new WalletError(body?.error === 'domain_not_allowed' ? 'domain_not_allowed' : badCode);
+  }
   if (res.status === 429) throw new WalletError('rate_limited');
   if (res.status !== 201) throw new WalletError('issuer_error', `status ${res.status}`);
   const b = await res.json().catch(() => null);

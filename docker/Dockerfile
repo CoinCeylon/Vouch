@@ -79,7 +79,8 @@ RUN npm run build:p6 -w @vouch/wallet
 
 FROM base AS wallet
 COPY --from=design-build /app/packages/sso/public/design dist/design
-COPY packages/wallet/serve.js serve.mjs
+COPY packages/wallet/serve.js packages/wallet/serve.js
+COPY packages/credential/src/domain-profile.js packages/credential/src/domain-profile.js
 COPY --from=wallet-build /app/packages/wallet/dist dist
 COPY contracts/managed/vouch-claim/keys zk/vouch-claim/keys
 COPY contracts/managed/vouch-claim/zkir zk/vouch-claim/zkir
@@ -87,4 +88,4 @@ COPY contracts/managed/vouch-claim/compiler zk/vouch-claim/compiler
 ENV WALLET_DIST=/app/dist ZK_DIR=/app/zk/vouch-claim PORT=5173 VOUCH_LISTEN_HOST=0.0.0.0
 USER node
 EXPOSE 5173
-CMD ["node", "serve.mjs"]
+CMD ["node", "packages/wallet/serve.js"]

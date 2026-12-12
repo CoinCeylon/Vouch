@@ -17,7 +17,7 @@ const KEEP_FINISHED_MS = 10 * 60_000;
 const mask = (h) => `${h.slice(0, 4)}…${h.slice(-4)}`;
 
 export function createRelay({
-  chain, sso, pinnedKeys, now = () => Date.now(), log = console.log,
+  chain, sso, pinnedKeys, domainIssuer, now = () => Date.now(), log = console.log,
   claimSeconds = 60, perIp = { max: 10, windowMs: 15 * 60_000 }, global = { max: 30, windowMs: 60 * 60_000 },
   settleTimeoutMs = 60_000,
 }) {
@@ -81,9 +81,15 @@ export function createRelay({
     if (live?.status !== 'pending' || live.channel !== handoff.channel || live.deadline !== handoff.deadline || live.nonce !== handoff.nonce) {
       return { status: 403, body: { error: 'receipt_not_live' } };
     }
+    const isDomain = live.issuerId === 'domain-policy';
+    if (isDomain ? !domainIssuer || live.channel !== 'email' : live.issuerId !== undefined && live.issuerId !== 'contact-otp') {
+      return { status: 403, body: { error: 'receipt_not_live' } };
+    }
+    const targetKeys = isDomain ? { email: domainIssuer.issuerPublicKey } : pinnedKeys;
+    const contractAddress = isDomain ? domainIssuer.contractAddress : undefined;
     const credential = validateCredential(body.credential);
     try {
-      checkCredential(credential, { handoff, holderCommitment: holderCommitmentOf(walletSecret), pinnedKeys });
+      checkCredential(credential, { handoff, holderCommitment: holderCommitmentOf(walletSecret), pinnedKeys: targetKeys });
     } catch (e) {
       if (e instanceof ClaimCheckError) return { status: 422, body: { error: 'credential_invalid' } };
       throw e;
@@ -94,7 +100,7 @@ export function createRelay({
     }
 
     const job = { id: randomUUID(), state: 'queued', expectedReceipt, channel: handoff.channel,
-      input: { handoff: { channel: handoff.channel, deadline: handoff.deadline, nonce: handoff.nonce }, credential, walletSecret } };
+      input: { ...(contractAddress && { contractAddress }), handoff: { channel: handoff.channel, deadline: handoff.deadline, nonce: handoff.nonce }, credential, walletSecret } };
     jobs.set(job.id, job);
     byReceipt.set(expectedReceipt, job.id);
     queue.push(job.id);
@@ -133,9 +139,11 @@ export function createRelay({
     } catch {
       return finish(job, { state: 'failed', code: 'too_late' });
     }
+    const receiptQuery = { expectedReceipt: job.expectedReceipt, channel: job.channel,
+      ...(input.contractAddress && { contractAddress: input.contractAddress }) };
     try {
       // Already on chain (a retry after a restart, or a claim that landed despite an error)? Spend nothing.
-      if (await chain.findReceipt({ expectedReceipt: job.expectedReceipt, channel: job.channel })) {
+      if (await chain.findReceipt(receiptQuery)) {
         return finish(job, { state: 'finalized' });
       }
     } catch { /* indexer hiccup: go on and let the claim decide */ }
@@ -147,7 +155,7 @@ export function createRelay({
       const code = mapClaimError(e);
       if (['already_claimed', 'network', 'claim_failed'].includes(code)) {
         try {
-          if (await chain.findReceipt({ expectedReceipt: job.expectedReceipt, channel: job.channel })) return finish(job, { state: 'finalized', spent: true });
+          if (await chain.findReceipt(receiptQuery)) return finish(job, { state: 'finalized', spent: true });
         } catch { /* fall through to the error */ }
       }
       return finish(job, { state: 'failed', code, spent: code !== 'too_late' });

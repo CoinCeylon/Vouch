@@ -13,6 +13,7 @@
     "compile:s6a": "compact compile --skip-zk src/schnorr-probe.compact managed/schnorr-probe",
     "s6a": "node scripts/s6a-schnorr.mjs",
     "lace": "vite lace-deploy",
+    "lace:domain": "vite lace-deploy --mode domain --open /domain.html",
     "lace:build": "vite build lace-deploy --outDir ../managed/lace-build --emptyOutDir",
     "compile:s6b": "compact compile src/issuer-check.compact managed/issuer-check",
     "compile:s7a": "compact compile src/vouch-claim.compact managed/vouch-claim",

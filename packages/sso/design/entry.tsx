@@ -120,7 +120,7 @@ function openWallet() {
 const actions = {
   setField: update,
   startFlow: (intent) =>
-    post('/login' + ({ email: '/email', phone: '/sms' }[intent] || '')),
+    post('/login' + ({ signin: '', email: '/email', phone: '/sms', email_domain: '/email_domain' }[intent])),
   signOut: () =>
     state.site === 'signedIn' ? post('/logout') : location.assign('/'),
   dismissToast: () => update({ justVerified: false }),

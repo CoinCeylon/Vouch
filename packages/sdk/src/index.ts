@@ -1,13 +1,14 @@
 import * as oidc from 'openid-client';
 
 export type ContactChannel = 'email' | 'sms';
-const contactScopes = { email: 'verified_email_control', sms: 'verified_phone_control' };
+export type ContactVerification = ContactChannel | 'email_domain';
+const contactScopes = { email: 'verified_email_control', sms: 'verified_phone_control', email_domain: 'verified_email_domain' };
 
 export interface LoginTransaction {
   verifier: string;
   nonce: string;
   forceReauth: boolean;
-  verification?: ContactChannel;
+  verification?: ContactVerification;
   expiresAt: number;
 }
 
@@ -32,7 +33,7 @@ export interface SignInResult {
   subject: string;
   authenticatedAt: number;
   logoutHint: string;
-  verification?: ContactChannel;
+  verification?: ContactVerification;
 }
 
 export class VouchError extends Error {
@@ -71,10 +72,10 @@ export async function createVouchClient(options: VouchClientConfig) {
 
   return {
     async beginSignIn({ browserBinding, forceReauth = false, verification }: {
-      browserBinding: string; forceReauth?: boolean; verification?: ContactChannel;
+      browserBinding: string; forceReauth?: boolean; verification?: ContactVerification;
     }): Promise<URL> {
-      if (verification !== undefined && verification !== 'email' && verification !== 'sms') {
-        throw new TypeError('Unknown contact verification channel');
+      if (verification !== undefined && verification !== 'email' && verification !== 'sms' && verification !== 'email_domain') {
+        throw new TypeError('Unknown contact verification');
       }
       if (!browserBinding) throw new TypeError('A browser binding is required');
       const state = oidc.randomState();

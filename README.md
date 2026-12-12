@@ -39,6 +39,8 @@ flowchart LR
   B --- T
 ```
 
+Save the Preprod stack credentials in the root `.env` using [`.env.example`](.env.example) as a reference. The stack scripts load this file automatically. Values exported in your shell take precedence.
+
 ```
 npm run stack:init     # once: creates the secrets folder outside the repo
 npm run stack:up       # builds and starts every container
@@ -46,3 +48,5 @@ npm run stack:check    # proves the separation
 ```
 
 Then open `http://localhost:3001` in Chrome.
+
+For the two-organization walkthrough, start the [independent Domain Policy Issuer](apps/demo/README.md#two-independent-issuers-on-preprod) alongside the standard OTP issuer.

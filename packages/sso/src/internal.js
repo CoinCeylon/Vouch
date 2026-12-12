@@ -34,13 +34,14 @@ export function createInternalApp({ pool, token, log = console.log }) {
     const receipt = req.body?.expectedReceipt;
     if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt)) return res.sendStatus(400);
     const { rows: [row] } = await pool.query(
-      `SELECT channel, nonce, deadline, grant_id, deadline > extract(epoch from now()) AS live
+      `SELECT channel, issuer_id, nonce, deadline, grant_id, deadline > extract(epoch from now()) AS live
        FROM vouch_contact_requests WHERE receipt = $1`, [receipt],
     );
     const status = !row ? 'unknown' : row.grant_id ? 'completed' : row.live ? 'pending' : 'expired';
     log(`[sso]    receipt status ${maskHex(receipt)} -> ${status}`);
     if (status !== 'pending') return res.json({ status });
-    res.json({ status, channel: row.channel, deadline: Number(row.deadline), nonce: row.nonce });
+    res.json({ status, channel: row.channel, deadline: Number(row.deadline), nonce: row.nonce,
+      ...(row.issuer_id === 'domain-policy' && { issuerId: row.issuer_id }) });
   });
   app.use((_req, res) => res.sendStatus(404));
   app.use((_err, _req, res, _next) => res.sendStatus(500));

@@ -11,12 +11,14 @@ import {
 // hostnames so the provider and the reference app keep their cookies separate.
 import { designPage, opaque, page, safeError, sameOrigin, site, ttl } from './http.js';
 import { createAdapter } from './postgres.js';
-import { contactClaims, contactScopes, createContactVerification, learnsBlock } from './contact.js';
+import { contactClaims, createContactVerification, learnsBlock, verificationFor } from './contact.js';
 
 export function createIdentityProvider({ issuer, clients, signingKey, cookieSecret, subjectSecret, rpID, pool, trustProxy = false, contact }) {
   const origin = new URL(issuer).origin;
   const secure = origin.startsWith('https:');
   const verification = contact && createContactVerification({ ...contact, origin, pool });
+  const contactScopes = [contactClaims.email, contactClaims.sms];
+  if (contact?.domainIssuer) contactScopes.push(contactClaims.email_domain);
   const provider = new Provider(issuer, {
     adapter: createAdapter(pool),
     jwks: { keys: [signingKey] },
@@ -80,9 +82,10 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
 
   idp.get(interaction, async (req, res) => {
     const { uid, prompt, params } = await details(req, res);
+    const kind = verificationFor(params.scope);
     if (contact?.designed && ['login','consent',verification?.promptName].includes(prompt.name)) {
       const client = clients.find(item => item.id === params.client_id);
-      const intent = params.scope?.includes(contactClaims.sms) ? 'phone' : params.scope?.includes(contactClaims.email) ? 'email' : 'signin';
+      const intent = kind === 'sms' ? 'phone' : kind ?? 'signin';
       return designPage(res,'sso',{origin:prompt.name === 'login' ? 'passkey' : prompt.name === 'consent' ? 'consent' : 'launch',
         intent, siteOrigin:new URL(client.redirectUri).origin}, client.name);
     }
@@ -97,8 +100,7 @@ export function createIdentityProvider({ issuer, clients, signingKey, cookieSecr
     if (prompt.name === 'consent') {
       const name = clients.find(({ id }) => id === params.client_id)?.name ?? 'the requesting app';
       const escapedName = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      const channel = params.scope?.includes(contactClaims.sms) ? 'sms' : params.scope?.includes(contactClaims.email) ? 'email' : undefined;
-      return page(res, 'Allow sign-in', '<p>' + escapedName + ' will receive an app-specific account ID.</p>' + learnsBlock(channel) + '<form method="post" action="./'
+      return page(res, 'Allow sign-in', '<p>' + escapedName + ' will receive an app-specific account ID.</p>' + learnsBlock(kind) + '<form method="post" action="./'
         + req.params.uid + '/consent"><button name="decision" value="allow">Allow</button> '
         + '<button name="decision" value="deny">Deny</button></form>');
     }

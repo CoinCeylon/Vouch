@@ -1,5 +1,45 @@
 # Local contact verification demo
 
+## Two independent issuers on Preprod
+
+The standard Docker stack keeps the generic email and SMS OTP issuer. Start the Domain Policy Issuer as a separate Compose project. It has its own PostgreSQL volume, API at `http://domain-issuer.localhost:3007`, demo inbox at `http://domain-inbox.localhost:3008`, and signing key. The published ports listen on loopback for the demo.
+
+1. Copy the domain issuer settings from [`.env.example`](../../.env.example) into the root `.env` once. Set `VOUCH_DOMAIN_ISSUER_DIR` to the absolute path of a private directory outside the repo. Keep the decimal Jubjub scalar in `signing-key`, the 64-character hexadecimal OTP secret in `otp-secret`, and the separate PostgreSQL password in `db-password`. Reuse those files on every start. Compose mounts them as secrets from an owner-only directory.
+2. Set `ISSUER_ALLOWED_EMAIL_DOMAINS` in `.env`. Use a comma-separated list and include any eligible subdomain explicitly. From the repo root, start the issuer with:
+
+   ```sh
+   docker compose --env-file .env -f apps/demo/compose.domain-issuer.yaml up --build -d --wait
+   ```
+
+3. Deploy the domain contract once with `npm run lace:domain` in `contracts/`. Enter only the issuer’s **public** key coordinates in the [Preprod deployment tool](../../contracts/README.md). The deployer pins this key and checks it against the on-chain state.
+4. Set `VOUCH_DOMAIN_ISSUER_PROFILE` in the root `.env` to the single-line, single-quoted JSON from the example, with the deployed address and public key. Save the P6 stack credentials listed in `.env.example` in that same file. Run `npm run stack:up` from the repo root. Preflight and Compose load `.env` automatically, and Compose distributes the public profile to the wallet, relay, SSO, and demo site.
+
+```json
+{
+  "issuerOrigin": "http://domain-issuer.localhost:3007",
+  "inboxOrigin": "http://domain-inbox.localhost:3008",
+  "contractAddress": "<64 lowercase hex characters>",
+  "issuerPublicKey": { "x": "<decimal x>", "y": "<decimal y>" }
+}
+```
+
+To derive the public key from the private file, run this from the repository root.
+
+```sh
+node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  import { issuerKeyFromDecimal, issuerPublicKeyOf } from "@vouch/credential";
+  const scalar = readFileSync(process.argv[1], "utf8").trim();
+  console.log(JSON.stringify(issuerPublicKeyOf(issuerKeyFromDecimal(scalar))));
+' "$VOUCH_DOMAIN_ISSUER_DIR/signing-key"
+```
+
+Open `http://localhost:3001`. **Verify email** uses the original OTP issuer and releases `verified_email_control`. **Verify approved email domain** uses the separate domain issuer. Try `person@other.test` to see the wallet’s eligibility error, then `person@example.test` to complete the OTP challenge from the domain issuer’s demo inbox. After the domain receipt finalizes, Fernpost receives `verified_email_domain: true`. Both inboxes simulate delivery.
+
+Stop the domain project independently with `docker compose --env-file .env -f apps/demo/compose.domain-issuer.yaml stop`. To hide the domain verification option, comment out `VOUCH_DOMAIN_ISSUER_PROFILE` in `.env` and restart the root stack.
+
+## Local fixture walkthrough
+
 The SDK and direct OIDC apps each support passkey sign-in and one optional contact claim per login. Email and SMS codes go to a separate loopback inbox. The wallet, credential signer, proof submission, and receipt reader are local fixtures. The demo sends no email, texts no phone numbers, and makes no Midnight requests.
 
 ## P3 S1 with B's wallet

@@ -14,6 +14,7 @@ import { internalTokenFromEnv } from '@vouch/sso/internal';
 import { databaseFromEnv } from '@vouch/sso/postgres';
 import { startProvider } from '@vouch/sso/runtime';
 import { required } from './env.js';
+import { loadDomainIssuerProfile } from './domain-profile.js';
 
 const blockfrostProjectId = required('BLOCKFROST_PROJECT_ID');
 redactConsole([blockfrostProjectId]); // the reader's WebSocket URL carries it as project_id
@@ -22,6 +23,16 @@ const config = await loadConfig();
 const contractAddress = process.env.VOUCH_CONTRACT_ADDRESS || p3.contractAddress;
 if (!/^[0-9a-f]{64}$/.test(contractAddress)) throw new Error('VOUCH_CONTRACT_ADDRESS must be 64 hex characters');
 const receiptReader = createPreprodReader({ contractAddress, blockfrostProjectId });
+const domainProfile = await loadDomainIssuerProfile();
+if (domainProfile && (domainProfile.contractAddress === contractAddress ||
+    Object.values(p3.issuerPublicKeys).some((key) => key.x === domainProfile.issuerPublicKey.x &&
+      key.y === domainProfile.issuerPublicKey.y))) {
+  throw new Error('Domain issuer requires its own key and contract');
+}
+const domainIssuer = domainProfile && {
+  contractAddress: domainProfile.contractAddress,
+  receiptReader: createPreprodReader({ contractAddress: domainProfile.contractAddress, blockfrostProjectId }),
+};
 const connection = await databaseFromEnv();
 const token = internalTokenFromEnv();
 const names = new Map(config.clients.map(({ id, name }) => [id, name]));
@@ -31,6 +42,7 @@ const server = await startProvider({
   contact: {
     designed: true,
     walletOrigin: process.env.VOUCH_WALLET_ORIGIN ?? 'http://localhost:5173', contractAddress, receiptReader,
+    domainIssuer,
     clientName: (id) => names.get(id) ?? id,
   },
 }, Number(new URL(config.issuer).port || 80), connection,

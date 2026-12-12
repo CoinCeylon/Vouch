@@ -3,14 +3,20 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+try {
+  loadEnvFile(path.join(REPO, '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 export const P6_DIR = process.env.VOUCH_P6_DIR ?? path.join(os.homedir(), '.config', 'vouch', 'p6');
 // Files in P6_DIR. The folder is owner only (0700); the files are 0644 so the non-root users inside the containers
 // can read their bind-mounted copies. On the host, the folder's mode is what keeps them private.
 export const FILES = ['issuer-otp-secret', 'issuer-db-password', 'sso-db-password', 'sso-config.json', 'site-client-secret'];
-// Secrets the stack reads from the environment (typed with read -s), and the per start token.
+// Secrets the stack reads from .env or the shell, and the per-start token.
 export const ENV_SECRETS = ['VOUCH_ISSUER_SK_EMAIL', 'VOUCH_ISSUER_SK_SMS', 'VOUCH_SPONSOR_SEED', 'VOUCH_SPONSOR_STATE_PASSWORD', 'BLOCKFROST_PROJECT_ID'];
 export const TOKEN_VAR = 'RELAY_INTERNAL_TOKEN';
 // --no-relay (stack:up, stack:preflight, stack:check): everything but the hosted claim path, for Lace mode runs while the

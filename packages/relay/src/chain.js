@@ -127,13 +127,13 @@ export async function startChain(cfg, { onLog = console.log } = {}) {
   });
   synced.catch((e) => onLog(`[relay]  sponsor wallet sync failed: ${e?.message}`));
 
-  async function findReceipt({ expectedReceipt, channel }) {
-    const read = await publicDataProvider.queryContractState(cfg.contractAddress);
+  async function findReceipt({ expectedReceipt, channel, contractAddress = cfg.contractAddress }) {
+    const read = await publicDataProvider.queryContractState(contractAddress);
     if (!read) return false;
     return decodeClaimState(read.contractState.serialize()).receipts.get(expectedReceipt) === channelToCode(channel);
   }
 
-  async function claim({ handoff, credential, walletSecret }, onPhase = () => {}) {
+  async function claim({ handoff, credential, walletSecret, contractAddress = cfg.contractAddress }, onPhase = () => {}) {
     if (!providers) throw new RelayError('network', 'sponsor wallet not synced');
     if (h.dust < cfg.feeEstimate) throw new RelayError('no_dust', 'sponsor DUST below one fee');
     const privateStateId = `relay-${crypto.randomUUID()}`;
@@ -148,14 +148,14 @@ export async function startChain(cfg, { onLog = console.log } = {}) {
     const a = toClaimArgs(credential);
     try {
       const found = await findDeployedContract({ ...providers, proofProvider }, {
-        compiledContract: compiled, contractAddress: cfg.contractAddress, privateStateId,
+        compiledContract: compiled, contractAddress, privateStateId,
         initialPrivateState: { walletSecret: hexToBytes(walletSecret) },
       });
       const res = await found.callTx.claim(a.version, a.channel, a.serial, a.holderCommitment, a.expiresAt, a.sig,
         channelToCode(handoff.channel), BigInt(handoff.deadline), hexToBytes(handoff.nonce));
       return { txId: res.public?.txId, blockHeight: res.public?.blockHeight };
     } finally {
-      try { await privateStateProvider.forContract(cfg.contractAddress).remove(privateStateId); } catch { /* in memory only */ }
+      try { await privateStateProvider.forContract(contractAddress).remove(privateStateId); } catch { /* in memory only */ }
       save().catch(() => {});
     }
   }

@@ -6,6 +6,7 @@ import { FernMark, Icon, VouchMark, type IconName } from './ui'
 const options: { intent: Intent; icon: IconName; title: string; body: string }[] = [
   { intent: 'signin', icon: 'key', title: 'Sign in', body: 'Use a passkey. No password, no new account form.' },
   { intent: 'email', icon: 'mail', title: 'Verify email', body: 'Unlock the weekly letter discussion. We never see the address.' },
+  { intent: 'email_domain', icon: 'mail', title: 'Verify approved email domain', body: 'Check eligibility with the Domain Policy Issuer.' },
   { intent: 'phone', icon: 'phone', title: 'Verify phone', body: 'Required to RSVP for in-person events. We never see the number.' },
 ]
 
@@ -112,7 +113,7 @@ function SignedOut() {
           <h2 className="font-serif text-[34px] leading-none text-fern-ink">Join the club</h2>
           <p className="mt-2 text-[14px] text-fern-ink/65">Choose what you'd like to do. Each option opens Vouch in this tab.</p>
           <div className="mt-5 space-y-2.5">
-            {options.map((o, i) => (
+            {options.filter((o) => o.intent !== 'email_domain' || s.domainVerification).map((o, i) => (
               <VouchButton key={o.intent} {...o} primary={i === 0} />
             ))}
           </div>
@@ -130,6 +131,7 @@ function SignedOut() {
 
 const unlocked: Record<Intent, { badge: string; icon: IconName; title: string; perks: string[] }> = {
   signin: { badge: 'Signed in with passkey', icon: 'key', title: 'Welcome to Fernpost', perks: ['Save books to your shelf', 'Read the full archive of the Letter'] },
+  email_domain: { badge: 'Email domain eligibility verified', icon: 'mail', title: 'Domain eligibility confirmed', perks: [] },
   email: { badge: 'Email control verified', icon: 'mail', title: "You're in the discussion", perks: ['Comment on the weekly Letter', 'Save books to your shelf', 'Read the full archive'] },
   phone: { badge: 'Phone control verified', icon: 'phone', title: 'Event RSVPs unlocked', perks: ['RSVP to gatherings in six cities', 'Save books to your shelf', 'Read the full archive'] },
 }

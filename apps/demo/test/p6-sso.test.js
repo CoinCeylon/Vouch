@@ -26,14 +26,15 @@ async function serve(t, app) {
   await once(server, 'listening');
   return 'http://127.0.0.1:' + server.address().port;
 }
-async function insert(pool, { uid = randomBytes(16).toString('hex'), deadlineIn = 120, receipt = null, grant = null } = {}) {
+async function insert(pool, { uid = randomBytes(16).toString('hex'), deadlineIn = 120, receipt = null, grant = null,
+  issuerId = 'contact-otp' } = {}) {
   const nonce = randomBytes(32).toString('hex');
   await pool.query(
     `INSERT INTO vouch_contact_requests
-       (interaction_id, token_digest, account_id, session_uid, client_id, channel, nonce, deadline, receipt, grant_id, completed_at)
+       (interaction_id, token_digest, account_id, session_uid, client_id, channel, nonce, deadline, receipt, grant_id, completed_at, issuer_id)
      VALUES ($1, $1, 'account', 'session', 'client', 'email', $2, floor(extract(epoch from now())) + $3, $4, $5,
-             CASE WHEN $5::text IS NULL THEN NULL ELSE now() END)`,
-    [uid, nonce, deadlineIn, receipt, grant],
+             CASE WHEN $5::text IS NULL THEN NULL ELSE now() END, $6)`,
+    [uid, nonce, deadlineIn, receipt, grant, issuerId],
   );
   return { uid, nonce };
 }
@@ -72,10 +73,11 @@ test('internal token rules', () => {
   assert.throws(() => internalTokenFromEnv({ VOUCH_INTERNAL_TOKEN: 'abc' }));
 });
 
-function gate(t, pool, { status, grace = 600 }) {
+function gate(t, pool, { status, grace = 600, domainIssuer }) {
   const state = { status, checks: 0 };
   const service = createContactVerification({
     pool, origin: 'http://127.0.0.1:1', walletOrigin: 'http://localhost:5173', contractAddress: 'fixture', graceSeconds: grace,
+    domainIssuer,
     log: () => {}, receiptReader: { async check() { state.checks++; return { status: state.status }; } },
   });
   return { service, state };
@@ -84,15 +86,38 @@ async function mountGate(t, pool, uid, opts) {
   const { service, state } = gate(t, pool, opts);
   const app = express();
   service.mount(app, {
-    Grant: class { addOIDCScope() {} async save() { return uid + '-grant'; } async destroy() {} },
+    Grant: class { addOIDCScope(scope) { state.scope = scope; } async save() { return uid + '-grant'; } async destroy() {} },
     interactionFinished(_req, res, result) { res.json(result); },
-  }, async () => ({ uid, params: { client_id: 'client', scope: 'openid verified_email_control' }, session: { accountId: 'account', uid: 'session' } }));
+  }, async () => ({ uid, params: { client_id: 'client', scope: opts.scope ?? 'openid verified_email_control' }, session: { accountId: 'account', uid: 'session' } }));
   // origin check uses the configured origin; send it as Origin
   const base = await serve(t, app);
   const check = () => fetch(base + '/interaction/' + uid + '/contact/check', { method: 'POST', headers: { Origin: 'http://127.0.0.1:1' } });
   const status = async () => (await (await fetch(base + '/interaction/' + uid + '/contact/status')).json()).state;
   return { check, status, state };
 }
+
+test('domain eligibility is released only by the domain deployment', { skip }, async (t) => {
+  const pool = await openDatabase(db);
+  t.after(() => pool.end());
+  const receipt = randomBytes(32).toString('hex');
+  const { uid } = await insert(pool, { receipt, issuerId: 'domain-policy' });
+  let domainStatus = 'pending';
+  const g = await mountGate(t, pool, uid, {
+    scope: 'openid verified_email_domain', status: 'finalized',
+    domainIssuer: { contractAddress: 'domain-contract', receiptReader: { async check(query) {
+      assert.deepEqual(query, { expectedReceipt: receipt, channel: 'email', network: 'preprod', contractAddress: 'domain-contract' });
+      return { status: domainStatus };
+    } } },
+  });
+  assert.equal(await g.status(), 'waiting');
+  assert.equal(g.state.checks, 0);
+  domainStatus = 'finalized';
+  assert.equal((await (await g.check()).json()).contactVerification.grantId, uid + '-grant');
+  assert.equal(g.state.scope, 'openid verified_email_domain');
+  const generic = await mountGate(t, pool, uid, { status: 'finalized' });
+  assert.equal(await generic.status(), 'waiting');
+  assert.equal(generic.state.checks, 0);
+});
 
 test('#43 grace: finalized receipt checked after the deadline is granted inside the window', { skip }, async (t) => {
   const pool = await openDatabase(db);

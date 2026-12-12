@@ -87,6 +87,7 @@ type HandoffRequest = {
   version: 1;
   handoffToken: string;   // opaque, ≥128 bits random, single use, expires at `deadline`
   channel: "email" | "sms";
+  issuerId?: "contact-otp" | "domain-policy"; // omitted for legacy contact-otp requests
   nonce: Hex32;           // random per pending interaction, made by SSO
   deadline: number;       // unix seconds; also the public chain time bound
   ssoOrigin: string;      // e.g. "https://sso.example"
@@ -109,6 +110,8 @@ body: { expectedReceipt: Hex32 }
 Paths and status codes agreed with A on 2026-12-10 (open question #13). A owns expiry, consumption and the binding to the pending interaction.
 
 **Origin allowlist rule (wallet, B).** The wallet accepts the `sso` origin from the handoff URL only if it is in a configured allowlist. Otherwise it refuses, makes no request to that origin, and shows an error.
+
+**Domain-policy routing.** The `verified_email_domain` scope selects `domain-policy` with channel `email`. SSO binds the issuer to the interaction and returns the same issuer ID in its authenticated internal receipt-status response. The wallet and relay resolve it through the configured public deployment profile. Only a finalized email receipt on the domain issuer's pinned Preprod contract may release the domain eligibility boolean.
 
 ### b) Issuer to wallet credential format (B defines, A's issuer calls B's signing helper): IMPLEMENTED
 
@@ -163,6 +166,8 @@ body: { code: string } (six decimal digits)
 503 → service unavailable
 ```
 
+The separate domain-policy issuer accepts email only. For an address outside its configured domains, challenge creation returns `400 { "error": "domain_not_allowed" }` before creating or delivering a challenge. It uses its own signing key and the same credential format.
+
 The issuer accepts the configured wallet Origin for browser requests and preflights, and returns 403 for foreign Origins. Requests without an Origin header are accepted when the Host matches the issuer. The key and commitment used for signing are bound to the channel and holder commitment in the stored challenge. The credential has its own expiry, separate from the OTP expiry.
 
 ### c) SSO to Midnight receipt reader (B defines, A calls server-side): DRAFT
@@ -216,6 +221,7 @@ States: draft → agreed → implemented → integrated.
 | a) SSO to wallet handoff | implemented |
 | b) Credential format and signing message | implemented |
 | c) Receipt reader | draft |
+| Domain-policy issuer routing and error code | implemented |
 
 ---
 

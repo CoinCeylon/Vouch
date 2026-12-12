@@ -24,7 +24,7 @@ export async function openDatabase(connection) {
     try {
       await connection.query('BEGIN');
       await connection.query('SELECT pg_advisory_xact_lock(1903456001)');
-      for (const file of ['001-initial.sql', '002-contact.sql']) {
+      for (const file of ['001-initial.sql', '002-contact.sql', '003-contact-issuer.sql']) {
         await connection.query(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'));
       }
       await connection.query('COMMIT');

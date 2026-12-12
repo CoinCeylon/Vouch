@@ -75,6 +75,7 @@ services:
       VOUCH_INTERNAL_TOKEN_FILE: /run/secrets/relay_internal_token
       VOUCH_INTERNAL_PORT: "3100"
       VOUCH_WALLET_ORIGIN: http://localhost:5173
+      VOUCH_DOMAIN_ISSUER_PROFILE: ${VOUCH_DOMAIN_ISSUER_PROFILE:-}
       CONTACT_GRACE_SECONDS: "600"
     secrets: [sso_config, sso_db_password, relay_internal_token, blockfrost_project_id]
     ports: ["127.0.0.1:3000:3000"]
@@ -114,6 +115,7 @@ services:
       SSO_INTERNAL_URL: http://sso:3100
       PROOF_SERVER_URL: http://proof-server:6300
       VOUCH_WALLET_ORIGIN: http://localhost:5173
+      VOUCH_DOMAIN_ISSUER_PROFILE: ${VOUCH_DOMAIN_ISSUER_PROFILE:-}
       RELAY_CLAIM_SECONDS: ${RELAY_CLAIM_SECONDS:-60}
       RELAY_FEE_ESTIMATE: ${RELAY_FEE_ESTIMATE:-420000000000000}
       RELAY_MIN_DUST: ${RELAY_MIN_DUST:-2100000000000000}
@@ -134,6 +136,8 @@ services:
   wallet:
     build: { context: ., dockerfile: docker/Dockerfile, target: wallet }
     image: vouch/wallet:p6
+    environment:
+      VOUCH_DOMAIN_ISSUER_PROFILE: ${VOUCH_DOMAIN_ISSUER_PROFILE:-}
     ports: ["127.0.0.1:5173:5173"]
     networks: [vouch-edge]
     healthcheck:
@@ -149,6 +153,7 @@ services:
       SITE_CLIENT_SECRET_FILE: /run/secrets/site_client_secret
       SITE_ORIGIN: http://localhost:3001
       VOUCH_ISSUER: http://sso.localhost:3000
+      VOUCH_DOMAIN_ISSUER_PROFILE: ${VOUCH_DOMAIN_ISSUER_PROFILE:-}
     secrets: [site_client_secret]
     ports: ["127.0.0.1:3001:3001"]
     networks: [site-edge]

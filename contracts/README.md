@@ -19,6 +19,9 @@ The Compact contract. It verifies the issuer signature against the issuer key **
 | `npm run compile:s7a` | Compiles the claim contract into `managed/vouch-claim` |
 | `npm run sync:credential` | Copies the compiled module into `@vouch/credential` (run after every compile) |
 | `npm run lace` | Local page that deploys and calls through Lace |
+| `npm run lace:domain` | Local Preprod page that deploys a second copy with the Domain Policy Issuer’s public key |
 | `npm run claim-state` | Prints the deployed contract's public receipts and nullifiers (needs the Blockfrost id) |
 
 Needs Compact 0.37.0 and the proof server on `localhost:6300` (see SHARED.md §2). Licence: Apache 2.0, like the rest of the repo.
+
+The domain deployment page needs only the compiled claim contract from `npm run compile:s7a`. Open the page before starting the main Docker stack, since both use port 5173. It displays the new address after Lace submits the transaction and checks the pinned issuer key by reading the deployment on Preprod.

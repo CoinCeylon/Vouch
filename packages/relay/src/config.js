@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import p3 from '@vouch/credential/deployments/preprod-p3.json' with { type: 'json' };
 
+import { parseDomainIssuerProfile } from '@vouch/credential/domain-profile';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export function secret(name, env = process.env) {
@@ -18,6 +20,12 @@ function required(name, env, hint) {
 }
 
 export function readRelayConfig(env = process.env) {
+  const domainIssuer = parseDomainIssuerProfile(secret('VOUCH_DOMAIN_ISSUER_PROFILE', env));
+  const domainKey = domainIssuer?.issuerPublicKey;
+  if (domainIssuer && (domainIssuer.contractAddress === p3.contractAddress ||
+      Object.values(p3.issuerPublicKeys).some((key) => key.x === domainKey.x && key.y === domainKey.y))) {
+    throw new Error('Domain issuer requires its own key and contract');
+  }
   const blockfrost = required('BLOCKFROST_PROJECT_ID', env, 'Type it with: read -s BLOCKFROST_PROJECT_ID && export BLOCKFROST_PROJECT_ID');
   const q = `project_id=${encodeURIComponent(blockfrost)}`;
   const num = (name, dflt) => { const v = env[name] ?? dflt; if (!/^\d+$/.test(String(v))) throw new Error(`${name} must be a whole number`); return v; };
@@ -42,5 +50,6 @@ export function readRelayConfig(env = process.env) {
     minDust: BigInt(num('RELAY_MIN_DUST', '2100000000000000')),
     contractAddress: p3.contractAddress, // fixed: never taken from a request or the environment
     pinnedKeys: p3.issuerPublicKeys,
+    domainIssuer,
   };
 }

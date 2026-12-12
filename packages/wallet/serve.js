@@ -6,6 +6,9 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseDomainIssuerProfile } from '../credential/src/domain-profile.js';
+
+const domainIssuer = parseDomainIssuerProfile(process.env.VOUCH_DOMAIN_ISSUER_PROFILE);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 5173);
 const host = process.env.VOUCH_LISTEN_HOST ?? '127.0.0.1';
@@ -16,7 +19,8 @@ export const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   // SSO, issuer, relay for hosted mode; the user's own proof server and Blockfrost for Lace mode.
-  "connect-src 'self' http://sso.localhost:3000 http://localhost:3000 http://issuer.localhost:3004 http://relay.localhost:3006 http://localhost:6300 http://127.0.0.1:6300 https://*.blockfrost.io wss://*.blockfrost.io",
+  "connect-src 'self' http://sso.localhost:3000 http://localhost:3000 http://issuer.localhost:3004 http://relay.localhost:3006 http://localhost:6300 http://127.0.0.1:6300 https://*.blockfrost.io wss://*.blockfrost.io"
+    + (domainIssuer ? " " + domainIssuer.issuerOrigin : ""),
   "img-src 'self' data:", "style-src 'self' 'unsafe-inline'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
@@ -42,6 +46,12 @@ export function handler(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { return send404(res); }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end(); }
+  if (pathname === '/issuer-profile.json') {
+    if (!domainIssuer) return send404(res);
+    headers(res, 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.end(JSON.stringify(domainIssuer));
+  }
   if (pathname === '/health') { headers(res, 'application/json'); return res.end('{"ok":true}'); }
   if (pathname.startsWith('/zk/vouch-claim/')) {
     const [sub, file, ...rest] = pathname.slice('/zk/vouch-claim/'.length).split('/');

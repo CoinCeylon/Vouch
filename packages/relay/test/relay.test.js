@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRelay } from '../src/relay.js';
 import { mapClaimError, RelayError } from '../src/errors.js';
 import { InMemoryPrivateStateProvider } from '../src/private-state.js';
+import { issuerKeyFromDecimal, signCredential } from '@vouch/credential';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const keys = json('../../credential/fixtures/test-issuer-keys.json');
@@ -23,13 +24,13 @@ function body(over = {}) {
   };
 }
 
-function setup({ health = {}, ssoAnswer, claim, findReceipt, clock } = {}) {
+function setup({ health = {}, ssoAnswer, claim, findReceipt, clock, domainIssuer } = {}) {
   const t = { now: clock ?? START_MS };
   const calls = { claim: 0, find: 0, settle: 0, sso: 0 };
   const lines = [];
   const chain = {
     health: () => ({ synced: true, dustOk: true, proverOk: true, indexerOk: true, ...health }),
-    findReceipt: async () => { calls.find++; return findReceipt ? findReceipt(calls.find) : false; },
+    findReceipt: async (query) => { calls.find++; calls.lastQuery = query; return findReceipt ? findReceipt(calls.find) : false; },
     claim: async (input, onPhase) => { calls.claim++; calls.lastInput = input; onPhase('submitting'); return claim ? claim(input) : { txId: 'tx1', blockHeight: 7 }; },
     settle: async () => { calls.settle++; },
   };
@@ -40,9 +41,25 @@ function setup({ health = {}, ssoAnswer, claim, findReceipt, clock } = {}) {
       return ssoAnswer ?? { status: 'pending', channel: 'email', deadline: DEADLINE, nonce: vec.inputs.nonce };
     },
   };
-  const relay = createRelay({ chain, sso, pinnedKeys, now: () => t.now, log: (l) => lines.push(l), claimSeconds: 60 });
+  const relay = createRelay({ chain, sso, pinnedKeys, domainIssuer, now: () => t.now, log: (l) => lines.push(l), claimSeconds: 60 });
   return { relay, calls, lines, t };
 }
+
+test('domain issuer route pins its own credential key and receipt contract', async (t) => {
+  const domainIssuer = { contractAddress: 'ab'.repeat(32), issuerPublicKey: keys.sms.publicKey };
+  const credential = signCredential(vec.credential, issuerKeyFromDecimal(keys.sms.secretKey_TEST_ONLY));
+  const domain = setup({ domainIssuer, ssoAnswer: { status: 'pending', issuerId: 'domain-policy',
+    channel: 'email', deadline: DEADLINE, nonce: vec.inputs.nonce } });
+  const generic = setup({ domainIssuer });
+  t.after(() => { domain.relay.close(); generic.relay.close(); });
+  assert.equal((await domain.relay.submit(body(), 'ip')).status, 422);
+  assert.equal((await generic.relay.submit(body({ credential }), 'ip')).status, 422);
+  const accepted = await domain.relay.submit(body({ credential, contractAddress: 'cd'.repeat(32) }), 'ip');
+  assert.equal(accepted.status, 202);
+  await domain.relay.idle();
+  assert.equal(domain.calls.lastInput.contractAddress, domainIssuer.contractAddress);
+  assert.equal(domain.calls.lastQuery.contractAddress, domainIssuer.contractAddress);
+});
 
 test('happy path: 202, then finalized; inputs dropped; settle called', async () => {
   const { relay, calls, lines } = setup();

@@ -33,11 +33,24 @@ const maskEmail = (v) => { const m = /^([^@])[^@]*@([^@.])[^@]*\.([^@]+)$/.exec(
 const maskPhone = (v) => (v.length > 5 ? v.slice(0, 3) + '*'.repeat(v.length - 5) + v.slice(-2) : '***');
 const maskHex = (h) => (typeof h === 'string' && h.length > 8 ? `${h.slice(0, 4)}…${h.slice(-4)}` : '***');
 
-export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, signCredential, log = console.log }) {
+export function parseAllowedEmailDomains(value) {
+  const label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+  const domain = new RegExp(`^(?:${label}\\.)+${label}$`);
+  const domains = typeof value === 'string' ? value.split(',').map((item) => item.trim().toLowerCase()) : [];
+  if (!domains.length || domains.some((item) => item.length > 253 || !domain.test(item))) {
+    throw new Error('ISSUER_ALLOWED_EMAIL_DOMAINS requires a comma-separated list of DNS domains');
+  }
+  return [...new Set(domains)].sort();
+}
+
+export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, signCredential,
+  allowedEmailDomains, log = console.log }) {
+  const domains = allowedEmailDomains === undefined ? undefined : parseAllowedEmailDomains(allowedEmailDomains);
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', false);
   const mac = (...parts) => createHmac('sha256', otpSecret).update(JSON.stringify(parts)).digest('hex');
+  const codeDigest = (id, code) => domains ? mac('domain-otp', id, code, domains) : mac('otp', id, code);
 
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -62,8 +75,12 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
   app.post('/v1/challenges', async (req, res) => {
     const { channel, holderCommitment } = req.body ?? {};
     const destination = normalize(channel, req.body?.destination);
-    if (!destination || typeof holderCommitment !== 'string' || !/^[a-f0-9]{64}$/.test(holderCommitment)) {
+    if (!destination || (domains && channel !== 'email') ||
+        typeof holderCommitment !== 'string' || !/^[a-f0-9]{64}$/.test(holderCommitment)) {
       return res.status(400).json({ error: 'bad_destination' });
+    }
+    if (domains && !domains.includes(destination.slice(destination.lastIndexOf('@') + 1))) {
+      return res.status(400).json({ error: 'domain_not_allowed' });
     }
     const id = randomBytes(32).toString('base64url');
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -89,7 +106,7 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
       const { rows: [challenge] } = await db.query(
         `INSERT INTO issuer_challenges (id, channel, commitment, code_digest, expires_at)
          VALUES ($1, $2, $3, $4, now() + $5 * interval '1 second') RETURNING expires_at`,
-        [id, channel, holderCommitment, mac('otp', id, code), otpSeconds],
+        [id, channel, holderCommitment, codeDigest(id, code), otpSeconds],
       );
       expiresAt = Math.floor(challenge.expires_at.getTime() / 1000);
       await db.query('INSERT INTO issuer_deliveries (destination_digest, ip_digest) VALUES ($1, $2)', [destinationDigest, ipDigest]);
@@ -118,8 +135,9 @@ export function createIssuer({ pool, origin, walletOrigin, otpSecret, deliver, s
       `UPDATE issuer_challenges SET attempts = attempts + 1,
          consumed_at = CASE WHEN code_digest = $2 THEN now() ELSE NULL END
        WHERE id = $1 AND expires_at > now() AND consumed_at IS NULL AND attempts < 5
+         AND (NOT $3::boolean OR channel = 'email')
        RETURNING channel, commitment, consumed_at IS NOT NULL AS verified`,
-      [id, mac('otp', id, code)],
+      [id, codeDigest(id, code), Boolean(domains)],
     );
     if (!record?.verified) return res.sendStatus(400);
     const credential = await signCredential({ channel: record.channel,

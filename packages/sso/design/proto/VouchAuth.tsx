@@ -6,7 +6,7 @@ export function VouchShell({ children, wide }: { children: ReactNode; wide?: boo
   const { s } = useProto()
   const label = s.intent === 'signin' ? 'Signing in to' : 'Verifying for'
   return (
-    <div className="flex min-h-full flex-col bg-vouch-mist bg-[radial-gradient(60rem_30rem_at_50%_-10%,rgba(75,59,240,.10),transparent)]">
+    <div className="flex min-h-dvh flex-col bg-vouch-mist bg-[radial-gradient(60rem_30rem_at_50%_-10%,rgba(75,59,240,.10),transparent)]">
       <header className="flex items-center justify-between gap-3 px-5 py-4 @3xl:px-8">
         <VouchWordmark />
         <span className="inline-flex items-center gap-2 text-[13px] text-vouch-ink/55">
@@ -152,12 +152,12 @@ function Consent() {
     { icon: 'user' as IconName, title: `A ${SITE}-only account ID`, body: 'A different ID for every site, so sites can’t link your accounts together.' },
     ...(s.intent === 'signin'
       ? []
-      : [{ icon: (s.intent === 'email' ? 'mail' : 'phone') as IconName, title: `Confirmation that you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`, body: 'Just a yes. Checked by a separate issuer with a one-time code.' }]),
+      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: s.intent === 'email_domain' ? 'Confirmation that your email meets the domain policy' : `Confirmation that you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`, body: 'Just a yes. Checked by a separate issuer with a one-time code.' }]),
   ]
   const keep = [
     ...(s.intent === 'signin'
       ? [{ icon: 'mail' as IconName, title: 'Your email and phone number', body: 'Not requested and never shared.' }]
-      : [{ icon: (s.intent === 'email' ? 'mail' : 'phone') as IconName, title: `Your ${c.contact}`, body: `Goes only to the issuer to send your code. ${SITE} never sees it.` }]),
+      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: `Your ${c.contact}`, body: `Goes only to the issuer to send your code. ${SITE} never sees it.` }]),
     { icon: 'fingerprint' as IconName, title: 'Your passkey and biometrics', body: 'They never leave your device.' },
     { icon: 'globe' as IconName, title: 'Where else you use Vouch', body: 'Other sites see different, unrelated IDs.' },
   ]
@@ -191,13 +191,13 @@ function Consent() {
 function Launch() {
   const { s, a } = useProto()
   const c = intentCopy[s.intent]
-  const why = s.intent === 'email' ? 'to keep its weekly discussion free of throwaway accounts' : 'to make sure each event RSVP belongs to a real person'
+  const why = s.intent === 'email_domain' ? 'to check domain eligibility' : s.intent === 'email' ? 'to keep its weekly discussion free of throwaway accounts' : 'to make sure each event RSVP belongs to a real person'
   const steps = [`Enter your ${c.contact} in Vouch Wallet`, 'Type the six-digit code the issuer sends you', 'Vouch records a private proof for you']
   return (
     <Card>
-      <StatusIcon tone="ink" icon={s.intent === 'email' ? 'mail' : 'phone'} />
+      <StatusIcon tone="ink" icon={s.intent === 'phone' ? 'phone' : 'mail'} />
       <div className="mt-5">
-        <H sub={<>{SITE} asked to confirm you control {s.intent === 'email' ? 'an email address' : 'a phone number'}, {why}. It won't see the {c.contact} itself.</>}>
+        <H sub={<>{SITE} asked {s.intent === 'email_domain' ? 'the Domain Policy Issuer to check your email address' : `to confirm you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`}, {why}. It won't see the {c.contact} itself.</>}>
           Verify your {c.noun} in Vouch Wallet
         </H>
       </div>

@@ -26,7 +26,10 @@ const serveZk = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  ...(mode === 'domain' && {
+    build: { rollupOptions: { input: path.join(contractsDir, 'lace-deploy/domain.html') } },
+  }),
   publicDir: false,
   plugins: [serveZk],
   server: {
@@ -47,7 +50,8 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    ...(mode === 'domain' && { entries: ['domain.html'] }),
     // From the guide: pre-bundling breaks the start-up order of these WebAssembly packages.
     exclude: ['@midnightntwrk/ledger-v9', '@midnightntwrk/onchain-runtime-v4'],
   },
-});
+}));

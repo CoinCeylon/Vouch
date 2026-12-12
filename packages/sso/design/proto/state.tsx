@@ -1,4 +1,4 @@
-export type Intent = 'signin' | 'email' | 'phone'
+export type Intent = 'signin' | 'email' | 'phone' | 'email_domain'
 export type TabId = 'origin' | 'wallet' | 'inbox'
 export type OriginScreen =
   | 'site'
@@ -13,7 +13,7 @@ export type FailReason = 'denied' | 'cancelled' | 'passkey' | 'expired'
 export type PasskeyState = 'choose' | 'prompt' | 'created' | 'failed'
 export type WalletScreen =
   'contact' | 'code' | 'ready' | 'proving' | 'success' | 'recovery' | 'lace'
-export type ContactState = 'idle' | 'invalid' | 'sending' | 'failed'
+export type ContactState = 'idle' | 'domain_denied' | 'invalid' | 'sending' | 'failed'
 export type CodeState =
   'idle' | 'verifying' | 'incorrect' | 'expired' | 'resent'
 export type ProofStage = 'queue' | 'creating' | 'submitting' | 'confirming'
@@ -33,6 +33,7 @@ export const SITE =
 
 export type S = {
   intent: Intent
+  domainVerification?: boolean
   returning: boolean
   tabs: TabId[]
   origin: OriginScreen
@@ -71,6 +72,7 @@ export const contactOf = (s: S) =>
 
 export const intentCopy = {
   signin: { noun: 'sign-in', contact: '', label: 'Sign in' },
+  email_domain: { noun: 'email domain eligibility', contact: 'email address', label: 'Verify approved email domain' },
   email: { noun: 'email', contact: 'email address', label: 'Verify email' },
   phone: { noun: 'phone', contact: 'phone number', label: 'Verify phone' },
 } as const

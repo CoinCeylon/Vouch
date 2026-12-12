@@ -24,8 +24,7 @@ for (const f of FILES) check(existsSync(path.join(P6_DIR, f)), `file ${f}`, `mis
 
 for (const name of ENV_SECRETS) {
   if (NO_RELAY && SPONSOR_SECRETS.includes(name)) { ok(`${name} not needed (--no-relay)`); continue; }
-  const hint = name.startsWith('VOUCH_ISSUER_SK') ? 'source ~/.config/vouch/p3-s1-issuer.env' : `read -s ${name} && export ${name}`;
-  check(Boolean(process.env[name]), `${name} is set`, `${name} is not set. Run: ${hint}`);
+  check(Boolean(process.env[name]), `${name} is set`, `Set ${name} in the root .env or export it in your shell.`);
 }
 const zk = path.join(REPO, 'contracts/managed/vouch-claim');
 check(['keys/claim.prover', 'zkir/claim.zkir', 'compiler/contract-info.json'].every((f) => existsSync(path.join(zk, f))),

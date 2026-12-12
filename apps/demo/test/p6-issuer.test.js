@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import http, { createServer } from 'node:http';
 import { test } from 'node:test';
-import { createIssuer, openIssuerDatabase } from '@vouch/issuer';
+import { createIssuer, openIssuerDatabase, parseAllowedEmailDomains } from '@vouch/issuer';
 import { createInbox } from '../src/wallet.js';
 
 async function serve(t, app) {
@@ -13,6 +13,59 @@ async function serve(t, app) {
   await once(server, 'listening');
   return server.address().port;
 }
+
+test('domain issuer configuration normalizes domains and rejects malformed policies', () => {
+  assert.deepEqual(parseAllowedEmailDomains('Example.TEST,dept.example.test,example.test'),
+    ['dept.example.test', 'example.test']);
+  for (const invalid of ['', '*.example.test', 'example.test,', '-example.test', 'https://example.test']) {
+    assert.throws(() => parseAllowedEmailDomains(invalid));
+  }
+});
+
+test('domain issuer gates delivery and binds OTPs to the policy', { skip: !process.env.ISSUER_DATABASE_URL }, async (t) => {
+  const pool = await openIssuerDatabase(process.env.ISSUER_DATABASE_URL);
+  t.after(() => pool.end());
+  const otpSecret = randomBytes(32);
+  const messages = [];
+  const origin = 'http://domain-issuer.localhost:3007';
+  const opts = {
+    pool, origin, walletOrigin: 'http://localhost:5173', otpSecret,
+    deliver: (message) => messages.push(message), signCredential: ({ channel }) => ({ channel }), log: () => {},
+  };
+  const postTo = async (allowedEmailDomains) => {
+    const port = await serve(t, createIssuer({ ...opts, allowedEmailDomains }));
+    return (path, body) => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: '/v1/challenges' + path, method: 'POST',
+        headers: { Host: new URL(origin).host, 'Content-Type': 'application/json' } }, (res) => {
+        res.setEncoding('utf8');
+        let payload = '';
+        res.on('data', (chunk) => { payload += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, payload }));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify(body));
+    });
+  };
+  const post = await postTo('example.test');
+  const holderCommitment = randomBytes(32).toString('hex');
+  const local = randomBytes(8).toString('hex');
+  const start = (destination, channel = 'email') => post('', { channel, destination, holderCommitment });
+  for (const domain of ['other.test', 'dept.example.test', 'example.test.other.test']) {
+    const res = await start(local + '@' + domain);
+    assert.equal(res.status, 400);
+    assert.deepEqual(JSON.parse(res.payload), { error: 'domain_not_allowed' });
+  }
+  assert.equal((await start('+94771234567', 'sms')).status, 400);
+  assert.equal(messages.length, 0);
+  assert.equal((await start(local + '@Example.TEST')).status, 201);
+  const [{ id, code, destination }] = messages;
+  assert.equal(destination, local + '@example.test');
+  const changed = await postTo('example.test,other.test');
+  const path = '/' + id + '/verify';
+  assert.equal((await changed(path, { code })).status, 400);
+  assert.equal((await post(path, { code })).status, 200);
+  assert.equal((await post(path, { code })).status, 400);
+});
 
 test('issuer: /health, E.164, masked log lines', { skip: !process.env.ISSUER_DATABASE_URL && 'Set ISSUER_DATABASE_URL' }, async (t) => {
   const pool = await openIssuerDatabase(process.env.ISSUER_DATABASE_URL);

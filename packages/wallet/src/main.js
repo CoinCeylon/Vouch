@@ -5,6 +5,7 @@
 // 'lace': the P3 path, unchanged (chain.js). ?chain=lace is read at page load only; during a request the mode switches
 // in place, keeping the request, because a reload would lose it (the handoff link is gone from the address bar).
 import './polyfill.js';
+import { parseDomainIssuerProfile } from '@vouch/credential/domain-profile';
 import { config } from './config.js';
 import {
   MIN_SECONDS_TO_CLAIM, RETRYABLE, WalletError, assertTimeToClaim, checkCredential, fetchHandoff, newRequestSecrets,
@@ -86,8 +87,18 @@ async function start() {
     history.replaceState(null, '', location.pathname); // drop the token from the address bar
     status('Reading the sign-in request…');
     const handoff = await fetchHandoff(link);
-    req = { link, handoff, secrets: newRequestSecrets(handoff) };
-    view({requestLabel:handoff.nonce.slice(0,8),deadline:handoff.deadline*1000, intent:handoff.channel==='sms'?'phone':'email'});
+    let issuer = config;
+    if (handoff.issuerId === 'domain-policy') {
+      const res = await fetch('/issuer-profile.json', { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new WalletError('domain_config');
+      const profile = parseDomainIssuerProfile(await res.text());
+      if (!profile || profile.contractAddress === config.contractAddress ||
+          Object.values(config.pinnedKeys).some((key) => key.x === profile.issuerPublicKey.x &&
+            key.y === profile.issuerPublicKey.y)) throw new WalletError('domain_config');
+      issuer = { ...profile, pinnedKeys: { email: profile.issuerPublicKey } };
+    }
+    req = { link, handoff, issuer, secrets: newRequestSecrets(handoff) };
+    view({requestLabel:handoff.nonce.slice(0,8),deadline:handoff.deadline*1000, intent:handoff.issuerId==='domain-policy'?'email_domain':handoff.channel==='sms'?'phone':'email'});
     const phone = handoff.channel === 'sms';
     $('req-title').textContent = `${new URL(handoff.ssoOrigin).host} asks you to prove you control ${phone ? 'a phone number' : 'an email address'}.`;
     $('dest-label').textContent = phone ? 'Phone number' : 'Email address';
@@ -104,12 +115,17 @@ async function start() {
 
 async function sendCode() {
   try {
-    req.challengeId = await requestCode(config.issuerOrigin, req.handoff.channel, $('dest').value.trim(), req.secrets.holderCommitment);
-    if (config.profile === 'p6') { $('inbox-link').href = config.inboxOrigin; $('inbox-line').hidden = false; }
+    req.challengeId = await requestCode(req.issuer.issuerOrigin, req.handoff.channel, $('dest').value.trim(), req.secrets.holderCommitment);
+    if (config.profile === 'p6') { $('inbox-link').href = req.issuer.inboxOrigin; $('inbox-line').hidden = false; }
     view({contactState:'idle', codeState:'idle', code:''});
     status('Enter the code.');
     show('s-code'); $('code').focus();
   } catch (e) {
+    if (e.code === 'domain_not_allowed') {
+      status(e.message);
+      view({ wallet: 'contact', contactState: 'domain_denied' });
+      return;
+    }
     if (design && ['bad_destination','bad_phone','issuer_error','network','rate_limited'].includes(e.code)) {
       view({wallet:'contact',contactState:['bad_destination','bad_phone'].includes(e.code)?'invalid':'failed'}); return;
     }
@@ -120,8 +136,8 @@ async function sendCode() {
 
 async function verify() {
   try {
-    const cred = await verifyCode(config.issuerOrigin, req.challengeId, $('code').value);
-    req.credential = checkCredential(cred, { handoff: req.handoff, holderCommitment: req.secrets.holderCommitment, pinnedKeys: config.pinnedKeys });
+    const cred = await verifyCode(req.issuer.issuerOrigin, req.challengeId, $('code').value);
+    req.credential = checkCredential(cred, { handoff: req.handoff, holderCommitment: req.secrets.holderCommitment, pinnedKeys: req.issuer.pinnedKeys });
     $('dest').value = ''; $('code').value = '';
     view({email:'',phone:'',code:'',codeState:'idle'});
     status('Make the proof.');
@@ -196,7 +212,7 @@ async function proveLace() {
     working('Making the proof on this computer…', 'This takes about 30 seconds. Then approve the transaction in Lace.');
     const t0 = Date.now();
     const out = await chain.submitClaim(ctx, {
-      contractAddress: config.contractAddress, credential: req.credential, walletSecret: req.secrets.walletSecret, handoff: req.handoff,
+      contractAddress: req.issuer.contractAddress, credential: req.credential, walletSecret: req.secrets.walletSecret, handoff: req.handoff,
     }, (phase) => { if (phase === 'proving') working('Making the proof and submitting…', 'Approve the transaction in Lace when it asks.'); });
     showDone(`Transaction ${out.txId ?? '(id not reported)'}${out.blockHeight ? `, block ${out.blockHeight}` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
   } catch (e) {
@@ -204,7 +220,7 @@ async function proveLace() {
     if (ctx && req.receiptRegistered && ['claim_failed', 'already_used', 'network', 'lace_locked'].includes(e?.code)) {
       try {
         working('Checking whether the proof reached the chain…');
-        if (await chain.findReceipt(ctx, { contractAddress: config.contractAddress, expectedReceipt: req.secrets.expectedReceipt, channel: req.handoff.channel })) {
+        if (await chain.findReceipt(ctx, { contractAddress: req.issuer.contractAddress, expectedReceipt: req.secrets.expectedReceipt, channel: req.handoff.channel })) {
           showDone('Your proof is on chain (found after the wallet reported an error).');
           return;
         }
@@ -250,7 +266,7 @@ async function mountDesign() {
     sendCode:send, newCode:send, changeContact:()=>show('s-request'),
     verifyCode:()=>{ if (!req?.challengeId || $('verify').disabled) return;
       $('code').value=design.state().code; view({codeState:'verifying'}); $('verify').click(); },
-    openInbox:()=>{const url=new URL(config.inboxOrigin); url.searchParams.set('challenge',req.challengeId); window.open(url,'_blank','noopener');},
+    openInbox:()=>{const url=new URL(req.issuer.inboxOrigin); url.searchParams.set('challenge',req.challengeId); window.open(url,'_blank','noopener');},
     submitProof:()=>{if (!$('s-error').hidden) { $('retry').click(); return; }
       view({proof:'queue',queuePos:1}); $('prove').click();},
     useLace:switchToLace, backFromLace:()=>{setMode('hosted');show('s-prove');},

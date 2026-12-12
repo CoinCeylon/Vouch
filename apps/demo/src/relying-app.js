@@ -2,7 +2,7 @@ import * as oidc from 'openid-client';
 import { createVouchClient } from '@vouch/sdk';
 import { designPage, consume, expireEntries, opaque, page, safeError, sameOrigin, site } from '@vouch/sso/http';
 
-const scopes = { email: 'verified_email_control', sms: 'verified_phone_control' };
+const scopes = { email: 'verified_email_control', sms: 'verified_phone_control', email_domain: 'verified_email_domain' };
 
 async function directClient({ issuer, clientId, clientSecret, redirectUri, transactions }) {
   const client = await oidc.discovery(issuer, clientId, clientSecret, oidc.ClientSecretBasic(clientSecret), {
@@ -36,7 +36,7 @@ async function directClient({ issuer, clientId, clientSecret, redirectUri, trans
   };
 }
 
-export async function createContactDemoApp({ client, issuer, direct, designed = false }) {
+export async function createContactDemoApp({ client, issuer, direct, designed = false, domainVerification = false }) {
   const redirectUri = new URL(client.redirectUri);
   const origin = redirectUri.origin;
   const app = site(origin, [issuer]);
@@ -74,17 +74,19 @@ export async function createContactDemoApp({ client, issuer, direct, designed = 
       const justVerified = Boolean(result?.justVerified);
       if (result) result.justVerified = false;
       return designPage(res, 'site', result ? { site:'signedIn', justVerified, subject:result.subject,
-        signedInAs:result.verification === 'sms' ? 'phone' : result.verification || 'signin' } : {});
+        signedInAs:result.verification === 'sms' ? 'phone' : result.verification || 'signin', domainVerification } : { domainVerification });
     }
     return page(res, direct ? 'Direct OIDC contact demo' : 'SDK contact demo',
       (result ? '<p>Signed in. Pairwise account ID <code>' + result.subject + '</code>.</p>'
         + (result.verification ? '<p id="verification">' + scopes[result.verification] + ': true</p>' : '') : '')
       + '<form method="post" action="/login"><button>Sign in</button></form>'
       + '<form method="post" action="/login/email"><button>Verify email</button></form>'
-      + '<form method="post" action="/login/sms"><button>Verify phone</button></form>');
+      + '<form method="post" action="/login/sms"><button>Verify phone</button></form>'
+      + (domainVerification ? '<form method="post" action="/login/email_domain"><button>Verify approved email domain</button></form>' : ''));
   });
-  app.post(['/login', '/login/email', '/login/sms'], sameOrigin(origin), async (req, res) => {
+  app.post(['/login', '/login/email', '/login/sms', '/login/email_domain'], sameOrigin(origin), async (req, res) => {
     const verification = req.path.split('/')[2];
+    if (verification === 'email_domain' && !domainVerification) return res.sendStatus(404);
     const browserBinding = readCookie(req, 'contact_login') ?? opaque();
     const target = await oidcClient.beginSignIn({ browserBinding, verification });
     res.cookie('contact_login', browserBinding, { ...cookies, maxAge: 900_000 });
