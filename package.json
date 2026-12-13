@@ -34,6 +34,7 @@
     "stack:seed-relay": "node scripts/stack/seed-relay.mjs",
     "relay:spike": "npm run spike --workspace @vouch/relay",
     "test:p6": "npm test --workspace @vouch/credential && npm test --workspace @vouch/wallet && npm test --workspace @vouch/relay && node --test apps/demo/test/p6-sso.test.js apps/demo/test/p6-issuer.test.js",
-    "stack:smoke": "node scripts/stack/smoke.mjs"
+    "stack:smoke": "node scripts/stack/smoke.mjs",
+    "judge:setup": "node scripts/judge-setup.mjs"
   }
 }
