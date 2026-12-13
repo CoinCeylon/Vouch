@@ -18,7 +18,7 @@ export async function openIssuerDatabase(connection) {
   }
 }
 
-const otpSeconds = 300;
+const otpSeconds = 600;
 
 function normalize(channel, destination) {
   if (typeof destination !== 'string') return undefined;

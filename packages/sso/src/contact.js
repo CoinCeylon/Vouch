@@ -173,7 +173,7 @@ export function createContactVerification({ pool, origin, walletOrigin, contract
       const { rowCount } = await pool.query(
         `INSERT INTO vouch_contact_requests
            (interaction_id, token_digest, account_id, session_uid, client_id, channel, nonce, deadline, issuer_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, floor(extract(epoch from now())) + 300, $8)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, floor(extract(epoch from now())) + 600, $8)
          ON CONFLICT (interaction_id) DO UPDATE SET token_digest = excluded.token_digest
          WHERE vouch_contact_requests.receipt IS NULL AND vouch_contact_requests.deadline > extract(epoch from now())
            AND vouch_contact_requests.account_id = excluded.account_id

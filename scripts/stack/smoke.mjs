@@ -1,5 +1,5 @@
 // npm run stack:smoke  (P6). Drives the running stack in headless Chrome, like a user, with a virtual passkey.
-//   default:     site -> passkey sign-in on the SSO -> consent copy -> wallet -> issuer code via the demo inbox ->
+//   default:     site -> sign in with a passkey -> verify from the signed-in page -> consent copy -> wallet -> issuer code via the demo inbox ->
 //                prove. If the relay is not ready it checks the relay message and the in-page switch to Lace.
 //   --full:      needs a ready relay (real sponsor wallet, Blockfrost id, A's issuer keys). Waits for the claim on
 //                Preprod, the SSO page finishing by itself, and the site showing verified_email_control: true.
@@ -83,21 +83,39 @@ try {
     await read(selector + '.click()');
   }
   await send('Page.navigate', { url: SITE }, main);
-  await click(page, sms ? 'Verify phone' : 'Verify email');
+  // 1. Sign in with a new passkey. The site then shows its "Unlock more" verification buttons.
+  await click(page, 'Sign in');
   await until(() => page("location.host === 'sso.localhost:3000'"), 'SSO');
   await click(page, 'Create a passkey');
   await click(page, 'Continue');
-  await until(() => page('/Stays private/i.test(document.body.innerText)'), 'consent');
+  await until(() => page('/Stays private/i.test(document.body.innerText)'), 'sign-in consent');
+  await click(page, 'Allow');
+  await until(() => page(`location.origin === '${SITE}' &&
+    JSON.parse(decodeURIComponent(document.querySelector('#design').dataset.state)).signedInAs === 'signin'`),
+    'signed in on the site');
+  step('passkey sign-in on the site');
+  // 2. Verify from the signed-in page, using the same passkey.
+  await click(page, sms ? 'Verify phone' : 'Verify email');
+  await until(() => page("location.host === 'sso.localhost:3000'"), 'SSO (verify)');
+  // Vouch may reuse the SSO session and show consent at once, or ask for the passkey again.
+  const next = await until(() => page(`/Stays private/i.test(document.body.innerText) ? 'consent'
+    : [...document.querySelectorAll('#design button:not(:disabled)')].some(b => /already have a passkey|Use a passkey/.test(b.textContent)) ? 'passkey' : ''`), 'consent or passkey page');
+  if (next === 'passkey') {
+    if (await page(`[...document.querySelectorAll('#design button')].some(b => b.textContent.includes('already have a passkey'))`))
+      await click(page, 'I already have a passkey');
+    await click(page, 'Use a passkey');
+    await until(() => page('/Stays private/i.test(document.body.innerText)'), 'consent');
+  }
   assert.match(await page('document.body.innerText'), /will receive/i);
   await click(page, 'Allow and verify');
-  step('passkey sign-in and consent');
+  step('passkey sign-in and consent for the verification');
   await click(page, 'Open Vouch Wallet');
   const target = await until(async () => (await send('Target.getTargets')).targetInfos
     .find(t => t.url.startsWith(WALLET + '/')), 'wallet tab');
   const walletSession = await attach(target.targetId);
   const wallet = evalIn(walletSession);
   const phone = '7700900' + String(Date.now()).slice(-3);
-  const dest = sms ? '+44' + phone : 'smoke.' + Date.now() + '@example.test';
+  const dest = sms ? '+94' + phone : 'smoke.' + Date.now() + '@example.test';
   async function type(selector, text) {
     await until(() => wallet(`!!document.querySelector('${selector}:enabled')`), selector);
     await wallet(`document.querySelector('${selector}').focus()`);

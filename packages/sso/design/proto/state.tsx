@@ -27,7 +27,7 @@ export type Message = {
   at: number
 }
 
-export const REQUEST_MS = 5 * 60 * 1000
+export const REQUEST_MS = 10 * 60 * 1000
 export const SITE =
   document.getElementById('design')?.dataset.client || 'Fernpost'
 
@@ -41,6 +41,7 @@ export type S = {
   origin: OriginScreen
   site: SiteState
   signedInAs: Intent | null
+  verified?: Intent[]
   justVerified: boolean
   failReason: FailReason
   passkey: PasskeyState

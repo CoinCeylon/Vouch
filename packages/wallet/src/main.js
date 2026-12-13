@@ -243,6 +243,7 @@ $('use-lace').onclick = (ev) => { ev.preventDefault(); switchToLace(); };
 $('relay-retry').onclick = () => busy($('relay-retry'), prove);
 $('relay-lace').onclick = switchToLace;
 window.addEventListener('hashchange', () => location.reload()); // a new handoff link always starts fresh
+let inboxTab = null;
 async function mountDesign() {
   const original = document.createElement('div');
   original.hidden = true;
@@ -266,7 +267,11 @@ async function mountDesign() {
     sendCode:send, newCode:send, changeContact:()=>show('s-request'),
     verifyCode:()=>{ if (!req?.challengeId || $('verify').disabled) return;
       $('code').value=design.state().code; view({codeState:'verifying'}); $('verify').click(); },
-    openInbox:()=>{const url=new URL(req.issuer.inboxOrigin); url.searchParams.set('challenge',req.challengeId); window.open(url,'_blank','noopener');},
+    openInbox:()=>{const url=new URL(req.issuer.inboxOrigin); url.searchParams.set('challenge',req.challengeId);
+      if (inboxTab && !inboxTab.closed) return inboxTab.focus();
+      inboxTab=window.open(url,'_blank'); }, // no opener=null: that would stop us closing it later (the inbox is our own page, CSP script-src 'self')
+    // Close the demo inbox too, so the browser lands on the Fernpost tab, not on the inbox.
+    goTab:()=>{ try { inboxTab?.close(); } catch {} window.close(); },
     submitProof:()=>{if (!$('s-error').hidden) { $('retry').click(); return; }
       view({proof:'queue',queuePos:1}); $('prove').click();},
     useLace:switchToLace, backFromLace:()=>{setMode('hosted');show('s-prove');},

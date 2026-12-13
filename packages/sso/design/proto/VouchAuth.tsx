@@ -82,27 +82,11 @@ function Passkey() {
           {waiting ? (
             <H sub="Look for a prompt from your browser or device. It sits on top of this page and asks for your fingerprint, face, or screen lock.">Waiting for your device…</H>
           ) : creating ? (
-            <H sub="A passkey replaces a password. Your phone or computer unlocks it with your fingerprint, face, or screen lock. There's nothing to remember or type.">Create a passkey to continue</H>
+            <H>Create a passkey to continue</H>
           ) : (
             <H sub="Use the passkey you saved last time. Your device will ask you to confirm it's you.">Welcome back</H>
           )}
         </div>
-        {!waiting && creating && (
-          <ul className="mt-5 grid gap-2.5 text-[14px] text-vouch-ink/75">
-            {(
-              [
-                ['shield', "Can't be phished or guessed"],
-                ['phone', 'Stays on your device or password manager'],
-                ['sparkle', 'No crypto wallet or app to install'],
-              ] as [IconName, string][]
-            ).map(([ic, t]) => (
-              <li key={t} className="flex items-center gap-3">
-                <span className="grid size-7 place-items-center rounded-lg bg-vouch-mist text-vouch"><Icon name={ic} className="size-3.5" /></span>
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
         <div className="mt-7 flex flex-col gap-2">
           <Btn full size="lg" icon={waiting ? undefined : 'fingerprint'} loading={waiting} onClick={a.passkeyStart}>
             {waiting ? 'Waiting for device' : creating ? 'Create a passkey' : 'Use a passkey'}
@@ -149,17 +133,16 @@ function Consent() {
   const { s, a } = useProto()
   const c = intentCopy[s.intent]
   const share = [
-    { icon: 'user' as IconName, title: `A ${SITE}-only account ID`, body: 'A different ID for every site, so sites can’t link your accounts together.' },
+    { icon: 'user' as IconName, title: `Your ${SITE} account ID`, body: 'A different ID on every site, so no one can link them.' },
     ...(s.intent === 'signin'
       ? []
-      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: s.intent === 'email_domain' ? 'Confirmation that your email meets the domain policy' : `Confirmation that you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`, body: 'Just a yes. Checked by a separate issuer with a one-time code.' }]),
+      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: s.intent === 'email_domain' ? 'A yes: your email is from an approved domain' : `A yes: you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`, body: 'Just the yes. No details.' }]),
   ]
   const keep = [
     ...(s.intent === 'signin'
-      ? [{ icon: 'mail' as IconName, title: 'Your email and phone number', body: 'Not requested and never shared.' }]
-      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: `Your ${c.contact}`, body: `Goes only to the issuer to send your code. ${SITE} never sees it.` }]),
-    { icon: 'fingerprint' as IconName, title: 'Your passkey and biometrics', body: 'They never leave your device.' },
-    { icon: 'globe' as IconName, title: 'Where else you use Vouch', body: 'Other sites see different, unrelated IDs.' },
+      ? [{ icon: 'mail' as IconName, title: 'Your email and phone number', body: 'Never requested.' }]
+      : [{ icon: (s.intent === 'phone' ? 'phone' : 'mail') as IconName, title: `Your ${c.contact}`, body: `Only the issuer sees it, to send your code.` }]),
+    { icon: 'fingerprint' as IconName, title: 'Your passkey and biometrics', body: 'They stay on your device.' },
   ]
   return (
     <Card>
@@ -191,14 +174,13 @@ function Consent() {
 function Launch() {
   const { s, a } = useProto()
   const c = intentCopy[s.intent]
-  const why = s.intent === 'email_domain' ? 'to check domain eligibility' : s.intent === 'email' ? 'to keep its weekly discussion free of throwaway accounts' : 'to make sure each event RSVP belongs to a real person'
-  const steps = [`Enter your ${c.contact} in Vouch Wallet`, 'Type the six-digit code the issuer sends you', 'Vouch records a private proof for you']
+  const steps = [`Enter your ${c.contact}`, 'Type the six-digit code', 'Vouch records a private proof']
   return (
     <Card>
       <StatusIcon tone="ink" icon={s.intent === 'phone' ? 'phone' : 'mail'} />
       <div className="mt-5">
-        <H sub={<>{SITE} asked {s.intent === 'email_domain' ? 'the Domain Policy Issuer to check your email address' : `to confirm you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`}, {why}. It won't see the {c.contact} itself.</>}>
-          Verify your {c.noun} in Vouch Wallet
+        <H sub={<>{SITE} needs {s.intent === 'email_domain' ? 'to check your email is from an approved domain' : `to confirm you control ${s.intent === 'email' ? 'an email address' : 'a phone number'}`}. It never sees your {c.contact}.</>}>
+          Verify your {c.noun}
         </H>
       </div>
       <ol className="mt-6 space-y-3">
@@ -209,10 +191,10 @@ function Launch() {
           </li>
         ))}
       </ol>
-      <p className="mt-5 flex items-center gap-1.5 text-[13px] text-vouch-ink/50"><Icon name="clock" className="size-3.5" />Takes about two minutes. No wallet, funds, or setup.</p>
+      <p className="mt-5 flex items-center gap-1.5 text-[13px] text-vouch-ink/50"><Icon name="clock" className="size-3.5" />About two minutes. Nothing to install.</p>
       <div className="mt-6 flex flex-col gap-2">
         <Btn full size="lg" iconRight="external" onClick={a.openWallet}>Open Vouch Wallet</Btn>
-        <p className="text-center text-[12px] text-vouch-ink/45">Opens in a new tab. This tab will wait for you.</p>
+        <p className="text-center text-[12px] text-vouch-ink/45">Opens in a new tab. This page waits.</p>
         <Btn full variant="ghost" onClick={() => a.backToSite('cancelled')}>Cancel verification</Btn>
       </div>
     </Card>
@@ -274,7 +256,7 @@ function Expired() {
     <Card>
       <StatusIcon tone="amber" icon="hourglass" />
       <div className="mt-5">
-        <H sub="Verification requests last five minutes to keep them secure. Nothing was shared with Fernpost. Start again from the site to get a fresh request. Your passkey is still saved.">This request expired</H>
+        <H sub="Verification requests last ten minutes to keep them secure. Nothing was shared with Fernpost. Start again from the site to get a fresh request. Your passkey is still saved.">This request expired</H>
       </div>
       <Btn full size="lg" className="mt-7" icon="arrowLeft" onClick={a.startAgain}>Start again from Fernpost</Btn>
     </Card>
