@@ -1,0 +1,29 @@
+{
+  "name": "@vouch/relay",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Vouch relay (P6): hosted prover and fee sponsor. Runs the claim on the server with a dedicated Preprod sponsor wallet. Preprod only.",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "spike": "node spike/s0.mjs"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
+    "@midnightntwrk/ledger-v9": "1.0.2",
+    "@midnightntwrk/midnight-js-contracts": "6.0.0",
+    "@midnightntwrk/midnight-js-http-client-proof-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-indexer-public-data-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-node-zk-config-provider": "6.0.0",
+    "@midnightntwrk/midnight-js-protocol": "6.0.0",
+    "@midnightntwrk/midnight-js-types": "6.0.0",
+    "@midnightntwrk/wallet-sdk": "2.0.1",
+    "@scure/bip39": "2.4.0",
+    "@vouch/credential": "0.1.0",
+    "express": "^5.3.0",
+    "rxjs": "7.8.2"
+  }
+}

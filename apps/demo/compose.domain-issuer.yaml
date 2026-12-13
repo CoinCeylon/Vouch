@@ -1,0 +1,45 @@
+name: vouch-domain-issuer
+services:
+  issuer:
+    build: { context: ../.., dockerfile: docker/Dockerfile, target: issuer }
+    command: ["node", "apps/demo/src/domain-issuer.js"]
+    environment:
+      PGHOST: db
+      PGUSER: domain_issuer
+      PGDATABASE: domain_issuer
+      ISSUER_DB_PASSWORD_FILE: /run/secrets/db_password
+      ISSUER_OTP_SECRET_FILE: /run/secrets/otp_secret
+      VOUCH_DOMAIN_ISSUER_SK_FILE: /run/secrets/signing_key
+      ISSUER_ALLOWED_EMAIL_DOMAINS: "${ISSUER_ALLOWED_EMAIL_DOMAINS:?configure eligible email domains}"
+    secrets: [db_password, otp_secret, signing_key]
+    ports: ["127.0.0.1:3007:3007", "127.0.0.1:3008:3008"]
+    networks: [edge, data]
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3007/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: domain_issuer
+      POSTGRES_DB: domain_issuer
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "domain_issuer", "-d", "domain_issuer"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+networks:
+  edge: {}
+  data: { internal: true }
+volumes:
+  db: {}
+secrets:
+  db_password: { file: "${VOUCH_DOMAIN_ISSUER_DIR:?set a private absolute directory}/db-password" }
+  otp_secret: { file: "${VOUCH_DOMAIN_ISSUER_DIR:?}/otp-secret" }
+  signing_key: { file: "${VOUCH_DOMAIN_ISSUER_DIR:?}/signing-key" }

@@ -1,0 +1,28 @@
+// P1-S1: the smallest Vouch learning contract. Preprod only. Not the real Vouch contract.
+// Target: Compact toolchain 0.37.0 (language 0.29.0), Midnight ledger 9.
+// Idea: the deployer stores a public hash; a caller proves they know the secret behind it
+// without the secret ever leaving their machine.
+
+// Says which Compact language version this file is written for. Form confirmed by compiling with 0.37.0.
+pragma language_version >= 0.29;
+
+// Brings in Compact's built-in helpers, such as the hash function used below (confirmed in the language reference).
+import CompactStandardLibrary;
+
+// Public on-chain value: the hash of the secret. Everyone can read it. "export" lets scripts read it by name.
+export ledger commitment: Bytes<32>;
+
+// Runs once, when the contract is deployed. The deployer passes in the hash to store.
+constructor(initialCommitment: Bytes<32>) {
+  // Writes the hash to public state. disclose() is needed because a constructor argument counts as private input.
+  commitment = disclose(initialCommitment);
+} // End of the constructor.
+
+// A private input. The caller's own machine supplies it when proving; it is never sent to the chain. Syntax confirmed by compiling with 0.37.0.
+witness secret(): Bytes<32>;
+
+// The one public entry point. Calling it creates a zero-knowledge proof that the assert below held.
+export circuit proveKnowsSecret(): [] {
+  // Hashes the private secret and checks it matches the public hash; if not, no valid proof can be made. persistentHash<T> and assert without disclose() confirmed by compiling with 0.37.0.
+  assert(persistentHash<Bytes<32>>(secret()) == commitment, "secret does not match commitment");
+} // End of the circuit.

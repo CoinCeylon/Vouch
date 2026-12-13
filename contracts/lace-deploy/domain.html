@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Deploy the Domain Policy Issuer contract</title>
+</head>
+<body>
+  <h1>Domain Policy Issuer on Midnight Preprod</h1>
+  <form id="deploy">
+    <p><label>Blockfrost Preprod project ID <input id="project" type="password" required autocomplete="off" /></label></p>
+    <p><label>Lace deployment storage password <input id="password" type="password" required autocomplete="new-password" /></label></p>
+    <p><label>Domain issuer public key X <input id="key-x" required inputmode="numeric" /></label></p>
+    <p><label>Domain issuer public key Y <input id="key-y" required inputmode="numeric" /></label></p>
+    <button id="submit">Deploy with Lace</button>
+  </form>
+  <p role="status" id="status"></p>
+  <p><label>Domain issuer contract address <input id="address" size="64" readonly /></label></p>
+  <script type="module" src="./domain.js"></script>
+</body>
+</html>

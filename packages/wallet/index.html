@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vouch wallet (Preprod)</title>
+  <!-- Layout only (P6 S9). Final colours and type follow the Canva design when it arrives. -->
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <header class="bar"><h1>Vouch</h1><span class="muted" id="net">Midnight Preprod</span></header>
+
+  <ol class="steps" id="steps" aria-label="Progress">
+    <li data-step="1">Enter</li><li data-step="2">Code</li><li data-step="3">Prove</li><li data-step="4">Done</li>
+  </ol>
+  <div class="clock" id="clock" hidden>Time left <strong id="countdown">–</strong></div>
+  <p class="privacy" id="privacy">Your email or phone number goes only to the issuer. Vouch and the site never see it.</p>
+
+  <p class="muted" id="status" role="status">Loading…</p>
+  <p class="note" id="warn" hidden role="status"></p>
+  <p class="note" id="testkeys" hidden>Development build: the contract's issuer keys are THROWAWAY TEST-ONLY keys.</p>
+
+  <section id="s-request" hidden>
+    <strong id="req-title"></strong>
+    <label for="dest" id="dest-label">Email address</label>
+    <input id="dest" type="email" autocomplete="email" />
+    <p class="muted" id="dest-hint" hidden>Include your country code, for example +94 77 123 4567.</p>
+    <button id="send">Send code</button>
+  </section>
+
+  <section id="s-code" hidden>
+    <label for="code" id="code-label">Enter the 6-digit code we sent you</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+    <p class="muted" id="inbox-line" hidden><a id="inbox-link" target="_blank" rel="noopener">Open the demo inbox</a> to read the code.</p>
+    <button id="verify">Verify</button> <button id="resend" type="button" class="ghost">New code</button>
+  </section>
+
+  <section id="s-prove" hidden>
+    <strong>Code verified.</strong>
+    <p class="muted" id="prove-text-hosted">Next: Vouch's prover makes the proof and pays the fee on Midnight. It takes about a minute. Nothing to install.</p>
+    <p class="muted" id="prove-text-lace" hidden>Next: register this request with the site, make the proof on this computer, and submit it with Lace (about 70 seconds; Lace asks you to approve). Lace mode needs Lace on Preprod with DUST, your own proof server on this computer, and a Blockfrost id.</p>
+    <div id="bf-box" hidden>
+      <label for="bf">Blockfrost Midnight Preprod project id (kept in memory only)</label>
+      <input id="bf" type="password" autocomplete="off" />
+    </div>
+    <button id="prove">Prove</button>
+    <p class="muted"><a href="#" id="use-lace">Use my own Lace wallet instead</a></p>
+  </section>
+
+  <section id="s-working" hidden><strong id="work-title">Working…</strong><p class="muted" id="work-detail"></p></section>
+
+  <section id="s-relay" class="warnbox" hidden>
+    <strong>Vouch's prover is not available</strong>
+    <p id="relay-msg">Vouch's prover is busy or offline right now. You can try again in a minute, or use your own Lace wallet.</p>
+    <button id="relay-retry">Try again</button> <button id="relay-lace" type="button" class="ghost">Use Lace instead</button>
+    <p class="muted">Lace mode needs Lace on Preprod with DUST, your own proof server on this computer, and a Blockfrost id.</p>
+  </section>
+
+  <section id="s-done" class="ok" hidden><strong>Done.</strong><p>Your proof is on chain. Close this tab and go back to the sign in tab: it finishes by itself.</p><p class="muted" id="done-detail"></p></section>
+  <section id="s-error" class="err" hidden><strong>Something went wrong</strong><p id="err-msg"></p><p class="muted" id="err-detail"></p><button id="retry" hidden>Try again</button></section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
