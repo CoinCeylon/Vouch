@@ -2,13 +2,9 @@
 
 Vouch lets you **prove a fact about yourself, such as a verified student email, without revealing who you are**. A sign-in provider with mandatory passkeys asks an issuer to confirm your email or phone with a one-time code. The issuer gives your browser wallet a signed credential. The wallet then proves, in zero knowledge on the Midnight network, that it holds a valid credential, so the app learns only "verified: yes" and never sees your address. Built for UniHack 2026 on Midnight testnet (Preprod) only.
 
-
+**[Developer documentation](https://github.com/CoinCeylon/Vouch/wiki)** · [Getting started](https://github.com/CoinCeylon/Vouch/wiki/Getting-Started) · [Relying parties](https://github.com/CoinCeylon/Vouch/wiki/Relying-Party-Onboarding) · [Issuers](https://github.com/CoinCeylon/Vouch/wiki/Issuer-Onboarding)
 
 https://github.com/user-attachments/assets/f22a9f1a-14ff-4eb2-8e2a-5568b5759125
-
-
-
-
 
 **Status:** work in progress.
 
