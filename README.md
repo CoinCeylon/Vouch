@@ -1,4 +1,6 @@
-# Vouch
+<h1><img src="docs/images/logo.svg" alt="Vouch logo" width="44" height="44" align="top">&nbsp;Vouch</h1>
+
+![UniHack 2026](https://img.shields.io/badge/UniHack-2026-4B3BF0?style=flat-square) ![Midnight Preprod](https://img.shields.io/badge/Midnight-Preprod-1f2937?style=flat-square) ![Zero-knowledge proofs](https://img.shields.io/badge/Zero--knowledge-claim_proofs-4B3BF0?style=flat-square) ![OpenID Connect](https://img.shields.io/badge/Sign--in-OpenID_Connect-1f2937?style=flat-square) ![Testnet only](https://img.shields.io/badge/Network-testnet_only-c8f169?style=flat-square&labelColor=1f2937) [![Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-1f2937?style=flat-square)](LICENSE)
 
 **Verify, don't collect.** A book club wants to know whether a member controls a phone before accepting an event RSVP. Why should it have to store the number? Vouch gives the app a verified answer and an account ID specific to that app. The phone number stays out of the sign-in response.
 
@@ -13,6 +15,8 @@
 [Watch the demonstration video on YouTube](https://youtu.be/hABx85wjmsY) (2 min 34 s, with music, full quality)
 
 The same video, playing here:
+
+https://github.com/user-attachments/assets/7923f106-b3a5-4465-8e01-1a3a8d2f982a
 
 
 ### What it looks like
