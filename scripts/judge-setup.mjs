@@ -120,7 +120,8 @@ run('npm', ['run', 'stack:check']);
 
 console.log(`
 Ready. Open http://localhost:3001 in Chrome (passkeys needed).
-  Phone check:   "Verify phone", number +12025550142, code from http://inbox.localhost:3005
+  First click "Sign in" and create a passkey. The checks are under "Unlock more" on the next page.
+  Phone check:   "Verify phone", number +94 77 123 4567, code from http://inbox.localhost:3005
   Domain check:  "Verify approved email domain", email person@example.test (refused: person@other.test),
                  code from http://domain-inbox.localhost:3008
 Wait for http://relay.localhost:3006/health to show {"status":"ready"} before the first proof.

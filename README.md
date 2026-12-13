@@ -19,7 +19,7 @@ Screenshots from the running Docker stack on 12 December 2026. The demo app is *
 
 | | |
 |---|---|
-| ![Fernpost home page with Sign in, Verify email and Verify phone](docs/images/1-fernpost.png) **1. The app.** The member picks "Verify email". Fernpost promises it never sees the address. | ![Vouch consent page listing what the app receives and what stays private](docs/images/2-consent.png) **2. Vouch asks first.** After a passkey sign-in, Vouch shows exactly what the app will get and what stays private. |
+| ![Fernpost home page with a Sign in button](docs/images/1-fernpost.png) **1. The app.** The member signs in with a passkey, then picks "Verify email". Fernpost promises it never sees the address. | ![Vouch consent page listing what the app receives and what stays private](docs/images/2-consent.png) **2. Vouch asks first.** After a passkey sign-in, Vouch shows exactly what the app will get and what stays private. |
 | ![Vouch wallet asking for an email address, noting it goes only to the issuer](docs/images/3-wallet-email.png) **3. Only the issuer gets the address.** The wallet sends it to the issuer, which sends a six-digit code. | ![Vouch wallet creating the zero-knowledge proof, with progress steps](docs/images/4-proving.png) **4. The proof.** Vouch's relay builds the zero-knowledge proof and pays the fee. The member waits about 30 to 40 s. |
 | ![Wallet showing Verification recorded](docs/images/5-recorded.png) **5. Recorded on chain.** Fernpost will see "email control verified", and not the address. | ![Fernpost signed-in page with a What Fernpost knows panel](docs/images/6-what-fernpost-knows.png) **6. What Fernpost knows.** Verified, address _not shared_, and an account ID only Fernpost uses. |
 
@@ -215,8 +215,9 @@ Open **<http://localhost:3001>** in Chrome. This is **Fernpost**, a made-up book
 
 | Try | What to do | What you should see |
 |---|---|---|
-| **Phone** | Click **Verify phone**, create a passkey, allow. In the wallet enter `+12025550142`, click **Send code**, then **Open demo inbox** ([inbox.localhost:3005](http://inbox.localhost:3005)) and copy the six digits. Enter them and click **Submit verification**. | Fernpost shows "Controls a phone: Verified" and "Phone number: Not shared". |
-| **Email** | Click **Verify email** and do the same with any address, such as `reader@example.test`. | "Email control verified". The address is not shared. |
+| **Sign in** | Click **Sign in**, create a passkey, click **Continue**, then **Allow**. | "Welcome to Fernpost", with an **Unlock more** section of verification buttons. Do this first. |
+| **Phone** | Under **Unlock more** click **Verify phone**. Vouch may ask you to confirm once (**Allow and verify**). Then click **Open Vouch Wallet**. In the wallet keep **+94** selected, enter `77 123 4567`, click **Send code**, then **Open demo inbox** ([inbox.localhost:3005](http://inbox.localhost:3005)) and copy the six digits. Enter them and click **Submit verification**. | Fernpost shows "Controls a phone: Verified" and "Phone number: Not shared". |
+| **Email** | Under **Unlock more** click **Verify email** and do the same with any address, such as `reader@example.test`. | "Email control verified". The address is not shared. |
 | **Email domain** | Click **Verify approved email domain**. Enter `person@example.test`, then use **Open demo inbox** ([domain-inbox.localhost:3008](http://domain-inbox.localhost:3008)) for the code. | "Email domain eligibility verified". Fernpost never learns the address or the domain. |
 | **Refusal** | Repeat the domain check with `person@other.test`. | "Use an email address from an approved domain." |
 
