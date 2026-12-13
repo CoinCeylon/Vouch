@@ -18,7 +18,7 @@ let state = {
   returning: false,
   wallet: 'contact',
   intent: 'signin',
-  country: '+44',
+  country: '+94',
   phone: '',
   email: '',
   code: '',
@@ -116,7 +116,7 @@ function openWallet() {
   if (!walletTab) return
   walletTab.opener = null
   post(new URL(contact + 'start', location.origin).href, {}, walletTab.document)
-  update({ origin: 'waiting', deadline: Date.now() + 300000 })
+  update({ origin: 'waiting', deadline: Date.now() + 600000 })
 }
 const actions = {
   setField: update,

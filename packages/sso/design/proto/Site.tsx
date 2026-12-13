@@ -3,18 +3,20 @@ import hero from '../assets/hero.jpg'
 import { useProto, type FailReason, type Intent } from './state'
 import { FernMark, Icon, VouchMark, type IconName } from './ui'
 
-const options: { intent: Intent; icon: IconName; title: string; body: string }[] = [
-  { intent: 'signin', icon: 'key', title: 'Sign in', body: 'Use a passkey. No password, no new account form.' },
-  { intent: 'email', icon: 'mail', title: 'Verify email', body: 'Unlock the weekly letter discussion. We never see the address.' },
+const signInOption = { intent: 'signin' as Intent, icon: 'key' as IconName, title: 'Sign in', body: 'Use a passkey.' }
+
+// Verifications are offered after sign-in, where a feature needs them.
+const unlockOptions: { intent: Intent; icon: IconName; title: string; body: string }[] = [
+  { intent: 'email', icon: 'mail', title: 'Verify email', body: 'To comment on the weekly Letter. We never see the address.' },
+  { intent: 'phone', icon: 'phone', title: 'Verify phone', body: 'To RSVP to in-person events. We never see the number.' },
   { intent: 'email_domain', icon: 'mail', title: 'Verify approved email domain', body: 'Check eligibility with the Domain Policy Issuer.' },
-  { intent: 'phone', icon: 'phone', title: 'Verify phone', body: 'Required to RSVP for in-person events. We never see the number.' },
 ]
 
 const failCopy: Record<FailReason, { title: string; body: string }> = {
   denied: { title: 'You chose not to share', body: 'You declined the request in Vouch, so nothing was sent to Fernpost. You can try again whenever you like.' },
   cancelled: { title: 'Verification was cancelled', body: "The check didn't finish, so you're still signed out. Nothing was shared with Fernpost." },
   passkey: { title: "Sign-in didn't go through", body: 'The passkey prompt was closed or failed. Nothing was saved or shared.' },
-  expired: { title: 'That request expired', body: 'Verification requests last five minutes. Start again to get a fresh one.' },
+  expired: { title: 'That request expired', body: 'Verification requests last ten minutes. Start again to get a fresh one.' },
 }
 
 function Header() {
@@ -80,7 +82,7 @@ function SignedOut() {
           <em className="text-fern-sage">good company.</em>
         </h1>
         <p className="mt-5 max-w-md text-[16px] leading-relaxed text-fern-ink/70">
-          One book a month, a weekly letter, and small gatherings in six cities. Join with a passkey and keep your inbox to yourself.
+          One book a month, a weekly letter and small gatherings.
         </p>
         <div className="mt-8 overflow-hidden rounded-[28px]">
           <img src={hero} alt="An open book and a cup of tea beside pressed fern leaves" className="aspect-[16/10] w-full object-cover" />
@@ -111,16 +113,14 @@ function SignedOut() {
             </div>
           )}
           <h2 className="font-serif text-[34px] leading-none text-fern-ink">Join the club</h2>
-          <p className="mt-2 text-[14px] text-fern-ink/65">Choose what you'd like to do. Each option opens Vouch in this tab.</p>
-          <div className="mt-5 space-y-2.5">
-            {options.filter((o) => o.intent !== 'email_domain' || s.domainVerification).map((o, i) => (
-              <VouchButton key={o.intent} {...o} primary={i === 0} />
-            ))}
+          <p className="mt-2 text-[14px] text-fern-ink/65">Sign in with a passkey to save books, read the archive and join the club.</p>
+          <div className="mt-5">
+            <VouchButton {...signInOption} primary />
           </div>
           <div className="mt-5 flex items-start gap-2.5 border-t border-fern-ink/10 pt-4 text-[12.5px] leading-relaxed text-fern-ink/60">
             <VouchMark className="mt-0.5 size-5" />
             <p>
-              Secured by <strong className="font-semibold text-fern-ink">Vouch</strong>. Fernpost gets a private account ID and, if you verify, a yes-or-no confirmation. Never your email or phone number.
+              Secured by <strong className="font-semibold text-fern-ink">Vouch</strong>.
             </p>
           </div>
         </div>
@@ -140,6 +140,8 @@ function SignedIn() {
   const { s, a } = useProto()
   const kind = s.signedInAs ?? 'signin'
   const u = unlocked[kind]
+  const verified = s.verified?.length ? s.verified : kind === 'signin' ? [] : [kind]
+  const more = unlockOptions.filter((o) => !verified.includes(o.intent) && (o.intent !== 'email_domain' || s.domainVerification))
   const [copied, setCopied] = useState(false)
   const accountId = s.subject
   return (
@@ -170,10 +172,14 @@ function SignedIn() {
               </li>
             ))}
           </ul>
-          {kind === 'signin' && (
-            <div className="mt-7 flex flex-wrap gap-2">
-              <button onClick={() => a.startFlow('email')} className="rounded-full bg-fern-ink px-4 py-2 text-[13.5px] font-medium text-fern-paper">Verify email to comment</button>
-              <button onClick={() => a.startFlow('phone')} className="rounded-full px-4 py-2 text-[13.5px] font-medium text-fern-ink ring-1 ring-fern-ink/20">Verify phone for events</button>
+          {more.length > 0 && (
+            <div className="mt-8 border-t border-fern-ink/10 pt-6">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-fern-ink/50">Unlock more</p>
+              <div className="mt-3 space-y-2.5">
+                {more.map((o) => (
+                  <VouchButton key={o.intent} {...o} />
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -185,17 +191,17 @@ function SignedIn() {
                 <dt className="text-fern-ink/60">Signed in</dt>
                 <dd className="font-medium text-fern-ink">Yes, with a passkey</dd>
               </div>
-              {kind !== 'signin' && (
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-fern-ink/60">{kind === 'email' ? 'Controls an email' : kind === 'email_domain' ? 'Email domain' : 'Controls a phone'}</dt>
+              {verified.map((v) => (
+                <div key={v} className="flex items-center justify-between gap-3">
+                  <dt className="text-fern-ink/60">{v === 'email' ? 'Controls an email' : v === 'email_domain' ? 'Email domain' : 'Controls a phone'}</dt>
                   <dd className="inline-flex items-center gap-1.5 font-medium text-fern-sage">
-                    <Icon name="shieldCheck" className="size-4" /> {kind === 'email_domain' ? 'Approved' : 'Verified'}
+                    <Icon name="shieldCheck" className="size-4" /> {v === 'email_domain' ? 'Approved' : 'Verified'}
                   </dd>
                 </div>
-              )}
-              {kind !== 'signin' && (
+              ))}
+              {verified.length > 0 && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-fern-ink/60">{kind === 'email' || kind === 'email_domain' ? 'Email address' : 'Phone number'}</dt>
+                  <dt className="text-fern-ink/60">Email and phone number</dt>
                   <dd className="inline-flex items-center gap-1.5 text-fern-ink/50">
                     <Icon name="lock" className="size-3.5" /> Not shared
                   </dd>
@@ -234,7 +240,7 @@ export default function Site() {
       <div key={`${s.site}-${s.failReason}`} className="animate-rise">
         {s.site === 'signedIn' ? <SignedIn /> : <SignedOut />}
       </div>
-      <footer className="mx-auto max-w-6xl px-5 pb-10 text-[12px] text-fern-ink/40 @3xl:px-10">Fernpost is a fictional demo website for the Vouch P6 prototype.</footer>
+      <footer className="mx-auto max-w-6xl px-5 pb-10 text-[12px] text-fern-ink/40 @3xl:px-10">Fernpost is a demo website for the Vouch prototype.</footer>
     </div>
   )
 }

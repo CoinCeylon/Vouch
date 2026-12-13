@@ -3,6 +3,7 @@ import { useProto, contactOf, intentCopy, REQUEST_MS, SITE, type ProofStage, typ
 import { Btn, Callout, Details, Icon, SiteChip, Spinner, StatusIcon, TimerRing, VouchWordmark, type IconName } from './ui'
 
 const countries = [
+  { code: '+94', name: 'Sri Lanka', flag: 'LK', ex: '77 123 4567' },
   { code: '+44', name: 'United Kingdom', flag: 'GB', ex: '7700 900123' },
   { code: '+1', name: 'United States', flag: 'US', ex: '415 555 0142' },
   { code: '+49', name: 'Germany', flag: 'DE', ex: '1512 3456789' },
@@ -77,6 +78,11 @@ function Contact() {
   return (
     <Panel>
       <Title sub={`We'll send a six-digit code to make sure it's yours.`}>{phone ? "What's your phone number?" : "What's your email address?"}</Title>
+      {s.intent === 'email_domain' && (
+        <Callout tone="info" className="mt-5" title="Demo: the approved domain is example.test">
+          Try <strong className="font-semibold">person@example.test</strong> to pass. Try another domain, like <strong className="font-semibold">person@other.test</strong>, to see it refused.
+        </Callout>
+      )}
       <form
         className="mt-6"
         noValidate
@@ -128,7 +134,7 @@ function Contact() {
               : 'That doesn’t look like an email address. Check for a missing @ or domain.'
             : phone
               ? `Example for ${country.name}: ${country.code} ${country.ex}`
-              : s.intent === 'email_domain' ? 'Approved domain for this demo: example.test' : 'Use an address you can open right now.'}
+              : s.intent === 'email_domain' ? 'Use an address from an approved domain.' : 'Use an address you can open right now.'}
         </p>
 
         {s.contactState === 'failed' && (
@@ -238,6 +244,10 @@ function Code() {
         Enter the six-digit code
       </Title>
 
+      <Callout tone="info" className="mt-5" title={`Demo: no real ${phone ? 'text' : 'email'} is sent`}>
+        Click <strong className="font-semibold">Open demo inbox</strong> to read your code.
+      </Callout>
+
       <div className="mt-6">
         <CodeInput value={s.code} onChange={(code) => a.setField({ code })} error={err} disabled={verifying || s.codeState === 'expired'} onComplete={a.verifyCode} />
       </div>
@@ -259,7 +269,7 @@ function Code() {
       )}
       {s.codeState === 'expired' && (
         <Callout tone="warn" className="mt-4" icon="hourglass" title="This code has expired">
-          Codes work for five minutes or five tries. Get a new code to continue. Your request is still open.
+          Codes work for ten minutes or five tries. Get a new code to continue. Your request is still open.
         </Callout>
       )}
       {s.codeState === 'resent' && (
@@ -420,7 +430,7 @@ const recovery: Record<RecoveryKind, { icon: IconName; tone: 'amber' | 'rose' | 
   unavailable: { icon: 'server', tone: 'rose', title: 'Hosted proving is unavailable', body: 'Vouch can’t create proofs right now. Your request is still open. Try again shortly, or use your own Lace wallet.' },
   network: { icon: 'wifiOff', tone: 'rose', title: 'Connection lost', body: 'We couldn’t reach Vouch. Check your internet connection, then try again. Your progress is saved.' },
   rateLimit: { icon: 'hourglass', tone: 'amber', title: 'Too many attempts', body: 'To keep things fair, there’s a short pause before you can try again.' },
-  expired: { icon: 'hourglass', tone: 'amber', title: 'This request expired', body: 'Requests last five minutes to stay secure. Nothing was shared with Fernpost. Go back to the site and start again to get a fresh request.' },
+  expired: { icon: 'hourglass', tone: 'amber', title: 'This request expired', body: 'Requests last ten minutes to stay secure. Nothing was shared with Fernpost. Go back to the site and start again to get a fresh request.' },
 }
 
 function Recovery() {

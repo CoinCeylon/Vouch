@@ -74,7 +74,7 @@ export async function createContactDemoApp({ client, issuer, direct, designed = 
       const justVerified = Boolean(result?.justVerified);
       if (result) result.justVerified = false;
       return designPage(res, 'site', result ? { site:'signedIn', justVerified, subject:result.subject,
-        signedInAs:result.verification === 'sms' ? 'phone' : result.verification || 'signin', domainVerification } : { domainVerification });
+        signedInAs:result.verification === 'sms' ? 'phone' : result.verification || 'signin', verified: result.verified ?? [], domainVerification } : { domainVerification });
     }
     return page(res, direct ? 'Direct OIDC contact demo' : 'SDK contact demo',
       (result ? '<p>Signed in. Pairwise account ID <code>' + result.subject + '</code>.</p>'
@@ -98,9 +98,13 @@ export async function createContactDemoApp({ client, issuer, direct, designed = 
       callbackUrl.search = req.originalUrl.slice(req.path.length);
       const result = await oidcClient.completeSignIn({ callbackUrl, browserBinding: readCookie(req, 'contact_login') });
       if (!/^[A-Za-z0-9_-]{43}$/.test(result.subject)) throw new Error('Invalid subject');
+      const previous = sessions.get(readCookie(req, 'contact_session'));
       sessions.delete(readCookie(req, 'contact_session'));
+      // Keep earlier verifications for the same account, so a second check does not make the first disappear.
+      const verified = new Set(previous?.subject === result.subject && previous.expires > Date.now() ? previous.verified : []);
+      if (result.verification) verified.add(result.verification === 'sms' ? 'phone' : result.verification);
       const session = opaque();
-      sessions.set(session, { justVerified:true, subject: result.subject, logoutHint: result.logoutHint, verification: result.verification, expires: Date.now() + 3_600_000 });
+      sessions.set(session, { justVerified:true, subject: result.subject, logoutHint: result.logoutHint, verification: result.verification, verified: [...verified], expires: Date.now() + 3_600_000 });
       res.cookie('contact_session', session, { ...cookies, maxAge: 3_600_000 });
       res.redirect(303, '/');
     } catch (error) {
