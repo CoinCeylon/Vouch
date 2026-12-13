@@ -28,7 +28,7 @@ export const MESSAGES = {
   bad_destination: 'Enter a valid email address.',
   bad_phone: 'Enter a valid phone number with its country code, for example +94 77 123 4567.',
   issuer_error: 'The verification service had a problem. Try again.',
-  code_rejected: 'That code did not work. It may be wrong, expired (5 minutes) or out of tries (5). Try again or ask for a new code.',
+  code_rejected: 'That code did not work. It may be wrong, expired (10 minutes) or out of tries (5). Try again or ask for a new code.',
   rate_limited: 'Too many codes were requested. Wait a while and try again.',
   bad_credential: 'The credential from the verification service is not valid for this request.',
   receipt_rejected: 'The site refused this request.',
