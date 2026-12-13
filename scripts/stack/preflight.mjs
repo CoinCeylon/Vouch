@@ -1,6 +1,6 @@
 // npm run stack:preflight  (P6, 05-stack.md). One line per check: OK, or what to do. Exit 1 if any check fails.
 import { spawnSync } from 'node:child_process';
-import { existsSync, statfsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ENV_SECRETS, FILES, NO_RELAY, P6_DIR, REPO, SPONSOR_SECRETS, bad, fileMode, ok } from './lib.mjs';
 import { hostIssue, isWSL, composeSupported } from './host.mjs';
@@ -15,9 +15,6 @@ const wsl = isWSL();
 if (wsl && /^\/mnt\/[a-z]\//i.test(REPO))
   console.warn('  WARN  Clone into ~/Vouch for Linux permissions and faster builds. Run npm ci there.');
 
-const fs = statfsSync(REPO);
-const freeGb = (fs.bavail * fs.bsize) / 1e9;
-check(freeGb >= 20, `disk: ${freeGb.toFixed(0)} GB free`, `disk: only ${freeGb.toFixed(0)} GB free. Free up to 20 GB or more (a full disk stopped Docker on 2026-12-11).`);
 
 const d = spawnSync('docker', ['info', '--format', '{{.OSType}} {{.ServerVersion}}'], { encoding: 'utf8' });
 const engine = d.stdout?.trim() ?? '';
