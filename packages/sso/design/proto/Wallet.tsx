@@ -128,7 +128,7 @@ function Contact() {
               : 'That doesn’t look like an email address. Check for a missing @ or domain.'
             : phone
               ? `Example for ${country.name}: ${country.code} ${country.ex}`
-              : s.intent === 'email_domain' ? 'Use an address accepted by the Domain Policy Issuer.' : 'Use an address you can open right now.'}
+              : s.intent === 'email_domain' ? 'Approved domain for this demo: example.test' : 'Use an address you can open right now.'}
         </p>
 
         {s.contactState === 'failed' && (
@@ -397,7 +397,7 @@ function Success() {
       <div className="mt-6 rounded-2xl bg-fern-paper p-4 ring-1 ring-fern-ink/10">
         <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-fern-ink/45">What Fernpost will see</p>
         <div className="mt-3 flex items-center justify-between gap-3 text-[14px]">
-          <span className="inline-flex items-center gap-2 font-medium text-fern-ink"><Icon name="shieldCheck" className="size-4 text-fern-sage" />{s.intent === 'email' ? 'Email control verified' : 'Phone control verified'}</span>
+          <span className="inline-flex items-center gap-2 font-medium text-fern-ink"><Icon name="shieldCheck" className="size-4 text-fern-sage" />{s.intent === 'email' ? 'Email control verified' : s.intent === 'email_domain' ? 'Email domain eligibility verified' : 'Phone control verified'}</span>
           <span className="inline-flex items-center gap-1 text-[12.5px] text-fern-ink/50"><Icon name="lock" className="size-3" />{c.contact} not shared</span>
         </div>
       </div>

@@ -187,15 +187,15 @@ function SignedIn() {
               </div>
               {kind !== 'signin' && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-fern-ink/60">{kind === 'email' ? 'Controls an email' : 'Controls a phone'}</dt>
+                  <dt className="text-fern-ink/60">{kind === 'email' ? 'Controls an email' : kind === 'email_domain' ? 'Email domain' : 'Controls a phone'}</dt>
                   <dd className="inline-flex items-center gap-1.5 font-medium text-fern-sage">
-                    <Icon name="shieldCheck" className="size-4" /> Verified
+                    <Icon name="shieldCheck" className="size-4" /> {kind === 'email_domain' ? 'Approved' : 'Verified'}
                   </dd>
                 </div>
               )}
               {kind !== 'signin' && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-fern-ink/60">{kind === 'email' ? 'Email address' : 'Phone number'}</dt>
+                  <dt className="text-fern-ink/60">{kind === 'email' || kind === 'email_domain' ? 'Email address' : 'Phone number'}</dt>
                   <dd className="inline-flex items-center gap-1.5 text-fern-ink/50">
                     <Icon name="lock" className="size-3.5" /> Not shared
                   </dd>
