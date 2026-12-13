@@ -1,27 +1,32 @@
-<h1><img src="docs/images/logo.svg" alt="Vouch logo" width="44" height="44" align="top">&nbsp;Vouch</h1>
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="Vouch logo" width="120" height="120">
+
+# Vouch
+
+### Verify, don't collect.
 
 ![UniHack 2026](https://img.shields.io/badge/UniHack-2026-4B3BF0?style=flat-square) ![Midnight Preprod](https://img.shields.io/badge/Midnight-Preprod-1f2937?style=flat-square) ![Zero-knowledge proofs](https://img.shields.io/badge/Zero--knowledge-claim_proofs-4B3BF0?style=flat-square) ![OpenID Connect](https://img.shields.io/badge/Sign--in-OpenID_Connect-1f2937?style=flat-square) ![Testnet only](https://img.shields.io/badge/Network-testnet_only-c8f169?style=flat-square&labelColor=1f2937) [![Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-1f2937?style=flat-square)](LICENSE)
-
-**Verify, don't collect.** A book club wants to know whether a member controls a phone before accepting an event RSVP. Why should it have to store the number? Vouch gives the app a verified answer and an account ID specific to that app. The phone number stays out of the sign-in response.
 
 **UniHack 2026** · University of Moratuwa · Midnight Preprod prototype · [Apache 2.0](LICENSE)
 
 [Demo video](#watch-demo) · [Overview](#overview) · [Target audience](#target-audience) · [Key features](#key-features) · [Midnight integration](#midnight-integration) · [Why a blockchain](#why-a-blockchain) · [Run it](#run-it) · [Testing](#testing) · [Evidence](#preprod-evidence) · [Sustainability](#sustainability) · [Roadmap](#roadmap) · [Developer wiki](https://github.com/CoinCeylon/Vouch/wiki)
 
+</div>
+
+A book club wants to know whether a member controls a phone before accepting an event RSVP. Why should the book club have to store the number? Vouch gives the app a verified answer and an account ID specific to that app. The phone number stays out of the sign-in response.
+
 ## Watch demo
 
 **The demo has two parts: the video and the screenshots below. Use both.** The video explains the technical side: what each party sees and how the proof works. The screenshots walk through the user experience, step by step. Together they cover the whole prototype.
 
-[Watch the demonstration video on YouTube](https://youtu.be/hABx85wjmsY) (2 min 34 s, with music, full quality)
-
-The same video, playing here:
-
 https://github.com/user-attachments/assets/7923f106-b3a5-4465-8e01-1a3a8d2f982a
 
+[Watch the demonstration video on YouTube](https://youtu.be/hABx85wjmsY)
 
 ### What it looks like
 
-A walkthrough of one member's visit, from the running Docker stack (14 December 2026). The demo app is **Fernpost**, a made-up book club. Read the steps in order.
+A walkthrough of a visit, from the demo app **Fernpost**, a made-up book club. Read the steps in order.
 
 <table>
 <tr>
