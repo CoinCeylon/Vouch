@@ -1,0 +1,8 @@
+.venv/
+media/
+__pycache__/
+*.ttf
+*.log
+preview/
+clips/
+*.mp4
