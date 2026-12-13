@@ -8,7 +8,12 @@
 
 ## Watch demo
 
-[Play the demonstration video (MP4)](https://github.com/user-attachments/assets/426967cf-d09c-46bf-bcae-5918d036d56d)
+**The demo has two parts: the video and the screenshots below. Use both.** The video explains the technical side: what each party sees and how the proof works. The screenshots walk through the user experience, step by step. Together they cover the whole prototype.
+
+[Watch the demonstration video on YouTube](https://youtu.be/hABx85wjmsY) (2 min 34 s, with music, full quality)
+
+The same video, playing here:
+
 
 ### What it looks like
 
@@ -238,7 +243,7 @@ npm ci
 npm run judge:setup
 ```
 
-When it asks, paste the **kit password** (the organisers have it). To skip the prompt, set `VOUCH_JUDGE_KIT_PASSWORD` first.
+When it asks, paste the **kit password**. We have emailed it to the organisers at unihack@coinceylon.com. To skip the prompt, set `VOUCH_JUDGE_KIT_PASSWORD` first.
 
 **What it does**, in seven steps: unlocks the kit, writes the configuration, puts the compiled contract and the sponsor wallet snapshot in place, creates the domain issuer's private folder, starts the domain issuer, then builds and starts the Vouch stack and checks it.
 
