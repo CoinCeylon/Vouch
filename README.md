@@ -453,7 +453,7 @@ Every step uses the same pipe (issuer signs, wallet proves on chain, app learns 
 |---|---|---|
 | Verify, don't collect | "Has a real email / phone" | **Works on Preprod** |
 | Unlinkable across apps | A different account ID in every app | **Works on Preprod** |
-| Where, not who | "Has an @organisation address" | In progress (domain proof) |
+| Where, not who | "Has an email at an approved organisation domain" (the app gets `verified_email_domain`, not the address) | **Built**: a separate domain issuer with its own key and contract; see [the domain issuer guide](apps/demo/README.md#two-independent-issuers-on-preprod) |
 | One person, once | "Has not done this here before" (reviews, votes, giveaways) | Roadmap |
 | More issuers | "Over 18", "Sri Lankan NIC holder", "licensed professional" | Roadmap. A typed birth date proves nothing; this needs an NFC passport or NIC chip reader, or a KYC issuer. It also removes ID uploads, which keep leaking: in 2025 the Tea app exposed about 13,000 verification selfies and ID photos ([NBC](https://www.nbcnews.com/tech/social-media/tea-app-hacked-13000-photos-leaked-4chan-call-action-rcna221139)) and a breach at a Discord support vendor exposed data of about 70,000 users, including government ID photos ([TechCrunch](https://techcrunch.com/2025/10/09/discord-suffers-data-breach-impacting-at-least-70000-users)) |
 | Contact without the number | The app can message a user through Vouch without learning the number | Roadmap; opens the "not a fit yet" apps in [Target audience](#target-audience) |
