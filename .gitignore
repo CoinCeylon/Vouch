@@ -46,3 +46,6 @@ packages/wallet/dist/
 # Compiled Figma Make application assets
 /packages/sso/design/compiled.css
 /packages/sso/public/design/
+
+# Local Manim project and rendered videos
+/showcase/
