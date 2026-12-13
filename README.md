@@ -10,7 +10,6 @@
 
 [Play the demonstration video (MP4)](https://github.com/user-attachments/assets/f22a9f1a-14ff-4eb2-8e2a-5568b5759125)
 
-https://github.com/user-attachments/assets/f22a9f1a-14ff-4eb2-8e2a-5568b5759125
 
 **For judges** — The [local walkthrough](#quick-evaluation) runs without private deployment credentials. The [full Docker stack](#full-midnight-preprod-stack) uses real credentials and zero-knowledge proofs on the test network. Both paths simulate email and SMS delivery. Use fictional contact details.
 
