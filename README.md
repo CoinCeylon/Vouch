@@ -4,7 +4,9 @@ Vouch lets you **prove a fact about yourself, such as a verified student email, 
 
 
 
-https://github.com/user-attachments/assets/ca76a3f5-878d-476d-a6ec-c65bf3f7685b
+https://github.com/user-attachments/assets/f22a9f1a-14ff-4eb2-8e2a-5568b5759125
+
+
 
 
 
