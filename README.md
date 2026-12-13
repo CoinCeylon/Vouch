@@ -4,7 +4,7 @@
 
 **UniHack 2026** · University of Moratuwa · Midnight Preprod prototype · [Apache 2.0](LICENSE)
 
-[Demo video](#watch-demo) · [Overview](#overview) · [Target audience](#target-audience) · [Key features](#key-features) · [Midnight integration](#midnight-integration) · [Why a blockchain](#why-a-blockchain) · [Setup](#quick-evaluation) · [Windows 11 with WSL2](https://github.com/CoinCeylon/Vouch/wiki/Windows-WSL2) · [Testing](#testing) · [Evidence](#preprod-evidence) · [Sustainability](#sustainability) · [Roadmap](#roadmap) · [Developer wiki](https://github.com/CoinCeylon/Vouch/wiki)
+[Demo video](#watch-demo) · [Overview](#overview) · [Target audience](#target-audience) · [Key features](#key-features) · [Midnight integration](#midnight-integration) · [Why a blockchain](#why-a-blockchain) · [Run it](#run-it) · [Testing](#testing) · [Evidence](#preprod-evidence) · [Sustainability](#sustainability) · [Roadmap](#roadmap) · [Developer wiki](https://github.com/CoinCeylon/Vouch/wiki)
 
 ## Watch demo
 
@@ -28,10 +28,10 @@ Screenshots from the running Docker stack on 12 December 2026. The demo app is *
 | Criterion | Where |
 |---|---|
 | **Viability & Adoption**: users, payer, path to use | [Target audience](#target-audience), [Sustainability](#sustainability) (who pays, unit economics, why apps adopt, pilot targets, risks), [Roadmap](#roadmap) |
-| **Technical Execution**: working prototype, sound chain use | [Preprod evidence](#preprod-evidence) (3 real claims), [Midnight integration](#midnight-integration), [Testing](#testing), [service separation](docs/separation.md) |
+| **Technical Execution**: working prototype, sound chain use | [Preprod evidence](#preprod-evidence) (real claims, including the domain proof), [Midnight integration](#midnight-integration), [Testing](#testing), [service separation](docs/separation.md) |
 | **Pitch & Demo** | [Demo video](#watch-demo) and the screens above |
 | **Innovation**: why the chain | [Why a blockchain](#why-a-blockchain) |
-| **Try it yourself** | The [local walkthrough](#quick-evaluation) runs without private deployment credentials. The [full Docker stack](#full-midnight-preprod-stack) needs operator credentials and uses real zero-knowledge proofs on the test network. Both simulate email and SMS delivery, so use fictional contact details. |
+| **Try it yourself** | [Run it](#run-it): one command, then click through the phone, email and email-domain checks on the real test network. |
 
 ## Overview
 
@@ -179,112 +179,79 @@ Splitting it needs a place that every party can check and nobody controls. Midni
 
 *Could a central authority do this?* It could do the verification, but only by **becoming the party that knows everything**. Removing that party is the point of Vouch, and the chain is how we remove it.
 
-## Quick evaluation
+## Run it
 
-**Windows users** · Follow the [Windows 11 with WSL2](https://github.com/CoinCeylon/Vouch/wiki/Windows-WSL2) guide first. Enable Docker Desktop’s WSL 2 engine and Ubuntu integration, then run the commands in Ubuntu from your Linux home directory. Use Chrome on Windows for passkeys. The same setup works for the full stack below.
+One command sets up the whole system and starts it on **Midnight Preprod** (the test network). The credentials it needs are testnet-only. They are in an encrypted file in this repository, `judge-kit/judge-kit.enc`. The organisers have the password from our submission email. No mainnet keys and no real funds are involved.
 
-Use this path to exercise real passkeys, consent, OTP handling and SDK callbacks without operator keys. The wallet, credential signature, proof and receipt reader are simulated. No transaction is submitted.
+### 1. What you need
 
-### Install and configure
+- **Docker**, running (Docker Desktop on Mac or Windows, with Compose 2.23 or newer). About 6 GB of disk for the images.
+- **Node.js 22.12 or newer**, and Git.
+- **Chrome** with passkeys (Touch ID, Windows Hello, a security key or a phone).
+- Free ports 3000, 3001, 3004 to 3008 and 5173.
 
-Use Bash, Git, OpenSSL, Node.js 22.12 or newer in the 22.x line, npm, Docker and Chrome with a passkey authenticator. Leave ports 3000–3005 and 55473 free. Stop the full stack first if it is running. From a fresh checkout, keep the same terminal open for all steps.
+That is all. You do not need a blockchain wallet, a Midnight compiler, a Blockfrost account or any tokens. **Windows:** follow the [Windows 11 with WSL2](https://github.com/CoinCeylon/Vouch/wiki/Windows-WSL2) guide, then run the same commands in Ubuntu.
+
+### 2. Start it
 
 ```bash
 git clone https://github.com/CoinCeylon/Vouch.git
 cd Vouch
 npm ci
-npm run build
+npm run judge:setup
 ```
 
-Create separate disposable PostgreSQL databases for SSO and the issuer. The password below is generated locally.
+When it asks, paste the **kit password** (the organisers have it). To skip the prompt, set `VOUCH_JUDGE_KIT_PASSWORD` first.
+
+**What it does**, in seven steps: unlocks the kit, writes the configuration, puts the compiled contract and the sponsor wallet snapshot in place, creates the domain issuer's private folder, starts the domain issuer, then builds and starts the Vouch stack and checks it.
+
+**What you should see:** `OK` lines for each step, `All checks passed` from the stack check, then a **Ready** message that lists the addresses below. The first build takes several minutes. If a step fails, it prints `STOP:` with the reason. Fix it and run `npm run judge:setup` again, which is safe to repeat.
+
+Before your first proof, open <http://relay.localhost:3006/health> and wait for `{"status":"ready"}`. This usually takes under a minute, because the sponsor wallet resumes from a saved snapshot.
+
+### 3. Try it
+
+Open **<http://localhost:3001>** in Chrome. This is **Fernpost**, a made-up book club. Email and SMS delivery are simulated, so use made-up contact details and read the code from the demo inbox. Each proof takes about 30 to 40 seconds and writes a real transaction on Preprod.
+
+| Try | What to do | What you should see |
+|---|---|---|
+| **Phone** | Click **Verify phone**, create a passkey, allow. In the wallet enter `+12025550142`, click **Send code**, then **Open demo inbox** ([inbox.localhost:3005](http://inbox.localhost:3005)) and copy the six digits. Enter them and click **Submit verification**. | Fernpost shows "Controls a phone: Verified" and "Phone number: Not shared". |
+| **Email** | Click **Verify email** and do the same with any address, such as `reader@example.test`. | "Email control verified". The address is not shared. |
+| **Email domain** | Click **Verify approved email domain**. Enter `person@example.test`, then use **Open demo inbox** ([domain-inbox.localhost:3008](http://domain-inbox.localhost:3008)) for the code. | "Email domain eligibility verified". Fernpost never learns the address or the domain. |
+| **Refusal** | Repeat the domain check with `person@other.test`. | "Use an email address from an approved domain." |
+
+The only approved domain in this demo is `example.test`.
+
+**Prefer not to click?** `npm run stack:smoke -- --full` drives Chrome by itself, with a virtual passkey, and runs the email flow through a real claim on Preprod. It takes about a minute and ends with `Smoke test passed.`
+
+**One run at a time.** The credentials in the kit share one sponsor wallet. If two people run a proof in the same minute, a claim can fail. Wait a minute and try again.
+
+### 4. Stop it
 
 ```bash
-export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-docker run --rm -d --name vouch-walkthrough -e POSTGRES_PASSWORD \
-  -e POSTGRES_DB=vouch -p 127.0.0.1:55473:5432 postgres:17
-until docker exec vouch-walkthrough pg_isready -h 127.0.0.1 -U postgres -d vouch; do sleep 1; done
-docker exec vouch-walkthrough createdb -U postgres vouch_issuer
-export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:55473/vouch"
-export ISSUER_DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:55473/vouch_issuer"
-npm run configure-passkey-demo
-export VOUCH_CONFIG="$PWD/.env.vouch.json"
-npm run contact-demo
+npm run stack:down
+docker compose -p vouch-domain-issuer -f apps/demo/compose.domain-issuer.yaml down
 ```
 
-Generate the private configuration once. On later runs reuse the file and skip `configure-passkey-demo`.
-
-### Verify the result
-
-1. Open [the SDK app](http://127.0.0.1:3001), choose **Verify email**, register or use a passkey and approve consent.
-2. Open the wallet, enter `reader@example.test` and request a code. Follow the local inbox link. Enter the six digits and submit the simulated proof.
-3. Return to the sign-in tab and check verification. Expect `verified_email_control: true` and an app-specific subject. Try **Verify phone** with `+12025550142` to see the phone claim.
-4. Stop the launcher with Ctrl+C. Keep the databases running for [tests](#testing). When finished, `docker stop vouch-walkthrough` discards the disposable databases.
-
-[Local walkthrough](https://github.com/CoinCeylon/Vouch/wiki/Local-Development-and-Mock-Testing) · [Troubleshooting](https://github.com/CoinCeylon/Vouch/wiki/Testing-and-Troubleshooting)
-
-## Full Midnight Preprod stack
-
-Use this path for the designed app, isolated Docker services, real issuer signatures and on-chain verification. A clean checkout alone cannot sign for the existing deployment. Judges without operator credentials can use the local path and [recorded evidence](#preprod-evidence).
-
-### Prerequisites and credentials
-
-Start with the same checkout and Node version. Stop the local launcher. Install Docker Compose 2.23+, Compact 0.37.0 with the `compact` command and allow at least 20 GB free. Leave ports 3000, 3001, 3004–3006 and 5173 available. Run from the repository root.
-
-```bash
-npm ci
-(cd contracts && npm ci && npm run compile:s7a)
-npm run stack:init
-```
-
-Initialization creates local secrets outside the repository under `$HOME/.config/vouch/p6`. Provide the remaining values through the P6 section of a private root `.env` using [the template](.env.example). Exported shell values take precedence. Never commit keys or use a mainnet wallet.
-
-| Required values | Purpose |
-|---|---|
-| `BLOCKFROST_PROJECT_ID` | Midnight Preprod access |
-| `VOUCH_ISSUER_SK_EMAIL`, `VOUCH_ISSUER_SK_SMS` | Operator-provisioned decimal signing scalars matching the pinned public keys |
-| `VOUCH_SPONSOR_SEED`, `VOUCH_SPONSOR_STATE_PASSWORD` | Hosted only. Dedicated sponsor wallet with test DUST and its snapshot password |
-
-### Start and verify
-
-```bash
-npm run stack:preflight
-npm run stack:up
-npm run stack:check
-```
-
-Resolve preflight failures first. Startup builds and waits for the containers. The checks inspect service health, network boundaries and secret mounts. Wait for [relay readiness](http://relay.localhost:3006/health) if the sponsor is syncing.
-
-Open [the Docker demo](http://localhost:3001) in Chrome. Choose **Verify phone**, authenticate and approve consent. Enter `+12025550142`, request a code, retrieve it from [the simulated inbox](http://inbox.localhost:3005) and select **Submit verification** after the code check. Wait for finalization. The app should unlock event RSVPs without displaying the number.
-
-Use `npm run stack:logs` to follow progress. Stop following with Ctrl+C. Run `npm run stack:down` to stop the services while preserving their volumes.
-
-**Local Lace option.** Set up [Lace and a local prover](packages/wallet/SETUP.md), then append `-- --no-relay` to each of the three commands above. Omit the sponsor values. Issuer credentials, Preprod access and test DUST are still required.
-
-[Full setup guide](https://github.com/CoinCeylon/Vouch/wiki/Getting-Started) · [Independent domain issuer](apps/demo/README.md#two-independent-issuers-on-preprod)
+If something goes wrong, see [Troubleshooting](https://github.com/CoinCeylon/Vouch/wiki/Testing-and-Troubleshooting). The most common causes are a busy port, Docker not running, and a full disk.
 
 ## Testing
 
-Run from the root after installation. For database tests use disposable databases only. Without both database URLs some cases skip.
+The automated tests need no accounts and no keys. Some database tests skip when no database is configured.
 
 ```bash
+npm ci
 npm run build
 npm run test:p6
-npm run test:contact
 ```
 
-The P6 suite covers credentials, wallet, relay, SSO and issuer. The contact suite overlaps with it. Use fresh database pairs between suites to avoid rate limits and state from earlier runs. Repeat the disposable database steps above with a fresh container after stopping the old one.
-
-For the browser test use the local configuration and fresh databases, stop both launchers and leave the ports free. Set `CHROMIUM_PATH` to the Chromium executable if it is not named `chromium`.
-
-```bash
-npm run test:contact:browser
-```
-
-Expect email and SMS success, fresh consent, ordinary login without a contact claim and rejection of a signed token missing its requested claim. This browser test uses fixture proofs.
+They cover credentials, the wallet, the relay, SSO and the issuer. The real-chain check is `npm run stack:smoke -- --full` above. The older local walkthrough that simulates the proof is in the [developer wiki](https://github.com/CoinCeylon/Vouch/wiki/Local-Development-and-Mock-Testing).
 
 ## Preprod evidence
 
-The team recorded these end-to-end runs on 12 December 2026. Durations include proving and waiting for confirmation. They are individual observations on the test network.
+Real runs on Midnight Preprod. Durations include proving and waiting for confirmation. They are individual observations on the test network.
+
+**Email and phone** (the standard claim, 12 December 2026):
 
 | Run | Time | Block | Transaction ID |
 |---|---:|---:|---|
@@ -292,13 +259,25 @@ The team recorded these end-to-end runs on 12 December 2026. Durations include p
 | Email, by hand in Chrome | 29.6 s | 3807501 | `007a20c3aae9198b968b054a9d56e22a0f4a86b33ce1d83711a01b3e2ca4199d49` |
 | Phone, by hand in Chrome | 37.4 s | 3807522 | `00ee3528dcfb8677b836f06c59950cc63b3a1f7f94f3b0196208c4eeb31932d53b` |
 
+**Email domain** (a separate issuer with its own key and its own contract):
+
+| Run | When | Block | Transaction ID |
+|---|---|---:|---|
+| Domain eligibility verified, end to end (receipt, SSO grant, Fernpost confirmation) | 13 Dec 2026, 22:36 Sri Lanka time | 3828524 | `2c75602381698bf2a42113181f20556362a411cec980af51e7a442170879cf31` |
+| Earlier domain receipt | 12 Dec 2026 | 3813566 | `d8bf50d76da3c3ce0d808c26f0497ad7b2629e8101ffb2b058c58484a2d0b64b` |
+| Domain contract deployment | n/a | 3813464 | `740070800854f9cb8ba456180c2e25a0dffc39ff27507ffb60d586e9e72bcb91` |
+
+Domain contract address: `522514d69ccc967aad29ed488d2cd6092b03310b44745e1193c8b31e3b93aeac`. The domain receipt digest on chain is `c261a508af39606f3e888b1acde2d7746d2c54e5828dd21068a8e8f134b43573`.
+
+**Fresh-clone check:** on 13 December 2026 we cloned the repository, ran `npm run judge:setup` with the kit, and finished a real email claim on Preprod at block 3828893, then a real domain claim by hand in Chrome.
+
 [Public contract address and pinned keys](packages/credential/deployments/preprod-p3.json)
 
 ### What works today (measured)
 
 - The whole path runs: passkey sign-in → code from the issuer → wallet → hosted proof and fee sponsor → claim on chain → the app receives `verified_email_control` or `verified_phone_control` and an account ID unique to that app.
 - **Claim time 30 to 40 s**; proof 9.5 to 15 s; **fee about 0.31 tDUST**, paid by the relay, not the user.
-- The three claim transactions are in the table above.
+- The claim transactions are in the tables above.
 - The SSO, issuer, relay and demo site run as separate containers on separate networks; the SSO has no route to the issuer's data.
 
 ## Add Vouch to an app
@@ -455,7 +434,7 @@ Every step uses the same pipe (issuer signs, wallet proves on chain, app learns 
 |---|---|---|
 | Verify, don't collect | "Has a real email / phone" | **Works on Preprod** |
 | Unlinkable across apps | A different account ID in every app | **Works on Preprod** |
-| Where, not who | "Has an email at an approved organisation domain" (the app gets `verified_email_domain`, not the address) | **Built**: a separate domain issuer with its own key and contract; see [the domain issuer guide](apps/demo/README.md#two-independent-issuers-on-preprod) |
+| Where, not who | "Has an email at an approved organisation domain" (the app gets `verified_email_domain`, not the address) | **Works on Preprod**: a separate domain issuer with its own key and contract ([evidence](#preprod-evidence), [guide](apps/demo/README.md#two-independent-issuers-on-preprod)) |
 | One person, once | "Has not done this here before" (reviews, votes, giveaways) | Roadmap |
 | More issuers | "Over 18", "Sri Lankan NIC holder", "licensed professional" | Roadmap. A typed birth date proves nothing; this needs an NFC passport or NIC chip reader, or a KYC issuer. It also removes ID uploads, which keep leaking: in 2025 the Tea app exposed about 13,000 verification selfies and ID photos ([NBC](https://www.nbcnews.com/tech/social-media/tea-app-hacked-13000-photos-leaked-4chan-call-action-rcna221139)) and a breach at a Discord support vendor exposed data of about 70,000 users, including government ID photos ([TechCrunch](https://techcrunch.com/2025/10/09/discord-suffers-data-breach-impacting-at-least-70000-users)) |
 | Contact without the number | The app can message a user through Vouch without learning the number | Roadmap; opens the "not a fit yet" apps in [Target audience](#target-audience) |
