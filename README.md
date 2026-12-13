@@ -4,7 +4,7 @@
 
 **UniHack 2026** · University of Moratuwa · Midnight Preprod prototype · [Apache 2.0](LICENSE)
 
-[Demo video](#watch-demo) · [Overview](#overview) · [Target audience](#target-audience) · [Key features](#key-features) · [Midnight integration](#midnight-integration) · [Why a blockchain](#why-a-blockchain) · [Setup](#quick-evaluation) · [Testing](#testing) · [Evidence](#preprod-evidence) · [Sustainability](#sustainability) · [Roadmap](#roadmap) · [Developer wiki](https://github.com/CoinCeylon/Vouch/wiki)
+[Demo video](#watch-demo) · [Overview](#overview) · [Target audience](#target-audience) · [Key features](#key-features) · [Midnight integration](#midnight-integration) · [Why a blockchain](#why-a-blockchain) · [Setup](#quick-evaluation) · [Windows 11 with WSL2](https://github.com/CoinCeylon/Vouch/wiki/Windows-WSL2) · [Testing](#testing) · [Evidence](#preprod-evidence) · [Sustainability](#sustainability) · [Roadmap](#roadmap) · [Developer wiki](https://github.com/CoinCeylon/Vouch/wiki)
 
 ## Watch demo
 
@@ -178,6 +178,8 @@ Splitting it needs a place that every party can check and nobody controls. Midni
 *Could a central authority do this?* It could do the verification, but only by **becoming the party that knows everything**. Removing that party is the point of Vouch, and the chain is how we remove it.
 
 ## Quick evaluation
+
+**Windows users** · Follow the [Windows 11 with WSL2](https://github.com/CoinCeylon/Vouch/wiki/Windows-WSL2) guide first. Enable Docker Desktop’s WSL 2 engine and Ubuntu integration, then run the commands in Ubuntu from your Linux home directory. Use Chrome on Windows for passkeys. The same setup works for the full stack below.
 
 Use this path to exercise real passkeys, consent, OTP handling and SDK callbacks without operator keys. The wallet, credential signature, proof and receipt reader are simulated. No transaction is submitted.
 

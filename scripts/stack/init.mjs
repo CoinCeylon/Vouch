@@ -3,11 +3,18 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { P6_DIR, insideRepo } from './lib.mjs';
+import { P6_DIR, insideRepo, fileMode } from './lib.mjs';
+import { hostIssue } from './host.mjs';
 
+const issue = hostIssue();
+if (issue) { console.error(issue); process.exit(1); }
 if (insideRepo(P6_DIR)) { console.error(`Refusing: ${P6_DIR} is inside the repo. Secrets never go in the repo.`); process.exit(1); }
 mkdirSync(P6_DIR, { recursive: true, mode: 0o700 });
 chmodSync(P6_DIR, 0o700);
+if (fileMode(P6_DIR) !== 0o700) {
+  console.error('Cannot enforce owner-only permissions. Use a Linux directory under $HOME for VOUCH_P6_DIR.');
+  process.exit(1);
+}
 
 const b64 = () => randomBytes(32).toString('base64url');
 const made = [];
