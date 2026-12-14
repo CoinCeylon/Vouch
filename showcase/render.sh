@@ -17,13 +17,13 @@ render_scene(){
 }
 export dest fps res
 export -f render_scene
-scenes='Exposure 14.56
-Brand 8.46
-SignIn 17.56
-Prove 27.79
-Separation 21.2
-Result 12.83
-Finale 7.42'
+scenes='Exposure 20.38
+Brand 11.84
+SignIn 24.58
+Prove 38.91
+Separation 29.68
+Result 17.96
+Finale 10.39'
 echo "$scenes" | grep -E "${2:-.}" | xargs -n2 -P4 bash -c 'render_scene "$@"' _
 echo "$scenes" | awk '{print "file " $1 ".mp4"}' > "$dest/order.txt"
 if [[ -z ${2:-} ]]; then

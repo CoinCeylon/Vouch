@@ -20,7 +20,7 @@ ROSE = "#B42F41"
 TINTS = {TEAL: "#D2F6E8", AMBER: "#FFE7CE", ROSE: "#FFE4E7", VIOLET: LAVENDER}
 LOGO_PURPLE = "#4B3BF0"
 LOGO_LIME = "#C8F169"
-phone = "+1 202 555 0148"
+phone = "+94 77 123 4567"
 
 
 def pt(x, y):
@@ -188,7 +188,11 @@ class Film(Scene):
         )
         self.add(self.bg)
 
+    # Every hold time is stretched, so text stays on screen longer. Animations keep their speed.
+    SLOW = 1.4
+
     def beat(self, time):
+        time *= self.SLOW
         if time - self.time > 0.03:
             self.wait(time - self.time)
 
