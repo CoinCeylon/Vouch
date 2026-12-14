@@ -20,7 +20,7 @@ A book club wants to know whether a member controls a phone before accepting an 
 
 **The demo has two parts: the video and the screenshots below. Use both.** The video explains the technical side: what each party sees and how the proof works. The screenshots walk through the user experience, step by step. Together they cover the whole prototype.
 
-https://github.com/user-attachments/assets/202d83f8-3dad-48b0-a64f-d7348ec1fe69
+https://github.com/user-attachments/assets/b812d534-9834-474d-8ff8-7efa391a0472
 
 [Watch the demonstration video on YouTube](https://youtu.be/PKpEbmb7484)
 
