@@ -4,7 +4,9 @@ Each engineer edits only their own section.
 
 ## B (Nisith)
 
-- **Date:** 2026-12-10
+- **Date:** 2026-12-14 (final polish session; the older bullets below are history)
+- **Final polish (2026-12-13 to 14), feature freeze with B's exceptions:** site signs in first and the verifications sit under "Unlock more", earlier verifications kept per account (`relying-app.js`), simpler passkey, consent and launch copy, demo notes in the wallet (demo inbox, approved domain `example.test`), requests last 10 minutes (SSO deadline, issuer OTP, wallet text), +94 Sri Lanka first in the phone form, "Go to Fernpost tab" closes the inbox tab. Smoke script and `judge:setup` text updated. README rebuilt: logo, badges, YouTube link (`https://youtu.be/PKpEbmb7484`) plus inline GitHub player, 8-step screenshot walkthrough with new images, design decisions. Explainer video re-timed 1.4x (154 s), extended music, +94 phone number. Merged to `main` as PR #5 (`b/site-edits`). Clean-clone judge test from GitHub passed (setup Ready, all checks, relay ready, `stack:smoke -- --full` passed, B did the phone flow by hand). Not run: `--sms` smoke, the domain flow in the clean-clone test (B did it earlier on the working stack).
+- **Date (older entry):** 2026-12-10
 - **Stage:** **P2 done except S4** (see `docs/specs - Engineer B/P2-T01.md`). S7 passed on Preprod 2026-12-10: the wallet ran handoff, OTP, receipt registration and the claim end to end through Lace (tx `00556636…5baee`, block 3786087, 70.5 s) against fake A and the S7b contract. Three wallet bugs fixed on the way (P2-T01 "Bugs found"). Then a second Preprod run through A's own fake handoff (a/contact-verification 4f34c30) passed: tx `00994a37…f55e916`, block 3786209, 62.6 s. The wallet now uses A's issuer request and response shapes (#31).
   - `@vouch/credential`: codec, `signCredential` (bigint issuer key), TEST-ONLY keys and vector in `fixtures/`, 6 tests pass. #30 decided (wire R/s = runtime announcement/response).
   - `@vouch/receipt-reader`: query checks, `releasesClaim`, scriptable `fake/`, 5 tests pass.
